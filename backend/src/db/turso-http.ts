@@ -44,7 +44,7 @@ export async function execute(sql: string): Promise<QueryResult> {
   const r = await fetch(TURSO_URL + '/v2/pipeline', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + AUTH_TOKEN, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ requests: [{ type: 'execute', stmt: { sql } }] }),
+    body: JSON.stringify({ requests: [{ type: 'execute', stmt: { sql } }, { type: 'close' }] }),
   });
   const d: any = await r.json();
   const result = d.results?.[0];
@@ -74,8 +74,9 @@ export async function executeMultiple(sql: string): Promise<void> {
     await client.executeMultiple(sql);
     return;
   }
-  const statements = sql.split(';').filter(s => s.trim()).map(s => ({ type: 'execute', stmt: { sql: s.trim() + ';' } }));
+  const statements: any[] = sql.split(';').filter(s => s.trim()).map(s => ({ type: 'execute', stmt: { sql: s.trim() + ';' } }));
   if (statements.length === 0) return;
+  statements.push({ type: 'close' });
   const r = await fetch(TURSO_URL + '/v2/pipeline', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + AUTH_TOKEN, 'Content-Type': 'application/json' },

@@ -8,6 +8,7 @@ const router = Router();
 router.get('/', async (_req: Request, res: Response) => {
   try {
     const result = await sql('SELECT * FROM categories ORDER BY name_ar ASC');
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
     res.json(result.rows);
   } catch {
     res.status(500).json({ error: 'Failed to fetch categories' });

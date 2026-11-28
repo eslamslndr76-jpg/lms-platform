@@ -54,9 +54,11 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
   return (
     <html lang="ar" dir="rtl">
       <head>
+        {apiUrl && <link rel="preconnect" href={apiUrl} crossOrigin="anonymous" />}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

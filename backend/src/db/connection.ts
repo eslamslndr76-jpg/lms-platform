@@ -2,7 +2,21 @@ import { execute, executeMultiple } from './turso-http';
 import { SCHEMA_SQL } from './schema';
 import { seed } from './seed';
 
+// Bump this whenever SCHEMA_SQL, migrations, or seed() changes so existing
+// production databases run the initialization/migration pass once and skip ~80
+// sequential HTTP round-trips on subsequent serverless cold starts.
+const SCHEMA_VERSION = '2026-11-28-perf-v1';
+
 export async function initializeDatabase() {
+  try {
+    const ver = await execute("SELECT value FROM system_settings WHERE key='dbSchemaVersion'");
+    if (ver.rows[0]?.value === SCHEMA_VERSION) {
+      return;
+    }
+  } catch {
+    // Fresh database or system_settings not created yet — run full initialization
+  }
+
   await executeMultiple(SCHEMA_SQL);
 
   const migrations = [
@@ -128,12 +142,27 @@ export async function initializeDatabase() {
     "INSERT INTO order_items (order_id, course_id, price, created_at) SELECT o.id, o.course_id, o.amount, o.created_at FROM orders o WHERE o.course_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = o.id)",
     // Move legacy inline receipts into the `receipts` table (one row per order).
     "INSERT INTO receipts (order_id, file_url, payment_method, verified_by, verified_at, created_at) SELECT o.id, o.receipt_url, COALESCE(o.payment_method,'cash'), o.verified_by, o.verified_at, o.created_at FROM orders o WHERE o.receipt_url IS NOT NULL AND TRIM(o.receipt_url) <> '' AND NOT EXISTS (SELECT 1 FROM receipts r WHERE r.order_id = o.id)",
+    // Performance indexes for hot queries
+    "CREATE INDEX IF NOT EXISTS idx_courses_active_created ON courses(is_active, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_orders_user_status ON orders(user_id, status)",
+    "CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(status, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_groups_course_status ON groups(course_id, status)",
+    "CREATE INDEX IF NOT EXISTS idx_group_students_group ON group_students(group_id)",
+    "CREATE INDEX IF NOT EXISTS idx_group_students_user ON group_students(user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_lectures_group ON lectures(group_id)",
+    "CREATE INDEX IF NOT EXISTS idx_lecture_attendance_user ON lecture_attendance(user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_receipts_order ON receipts(order_id)",
+    "CREATE INDEX IF NOT EXISTS idx_cart_items_user ON cart_items(user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_certificates_user ON certificates(user_id)",
   ];
   for (const m of migrations) {
     try { await execute(m); } catch { /* column may already exist */ }
   }
 
   await seed();
+  await execute(
+    `INSERT INTO system_settings (key, value) VALUES ('dbSchemaVersion', '${SCHEMA_VERSION}') ON CONFLICT(key) DO UPDATE SET value='${SCHEMA_VERSION}', updated_at=CURRENT_TIMESTAMP`,
+  );
   console.log('Database initialized');
 }
 

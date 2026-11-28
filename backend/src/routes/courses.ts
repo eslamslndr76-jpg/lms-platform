@@ -13,6 +13,7 @@ router.get('/', optionalAuth, async (req: Request, res: Response) => {
     const conditions: string[] = [];
     const params: any[] = [];
     if (!isAdmin) conditions.push('c.is_active=1');
+    if (req.query.featured === '1') conditions.push('c.featured=1');
     if (req.query.category) { conditions.push('c.category_id=?'); params.push(req.query.category); }
     if (req.query.search) { conditions.push('(c.title_ar LIKE ? OR c.title_en LIKE ?)'); params.push(`%${req.query.search}%`, `%${req.query.search}%`); }
     const where = conditions.length > 0 ? ' WHERE ' + conditions.join(' AND ') : '';
@@ -41,7 +42,6 @@ router.get('/', optionalAuth, async (req: Request, res: Response) => {
       rows = rows.map((r: any) => ({ ...r, ...fillMap[r.id] }));
     }
 
-    if (req.query.featured === '1') rows = rows.filter((r: any) => r.featured === 1);
     res.json(rows);
   } catch {
     res.status(500).json({ error: 'Failed to fetch courses' });

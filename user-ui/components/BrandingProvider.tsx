@@ -77,60 +77,74 @@ function generateM3Scheme(seedHex: string, isDark: boolean) {
   }
 }
 
+const BRANDING_CACHE_KEY = 'branding_cache_v1';
+
+function applyBrandingTheme(data: Branding) {
+  const seed = data.primaryColor || defaultBranding.primaryColor;
+  const lightScheme = generateM3Scheme(seed, false);
+  const darkScheme = generateM3Scheme(seed, true);
+
+  let existingStyle = document.getElementById('md3-dynamic');
+  if (!existingStyle) {
+    existingStyle = document.createElement('style');
+    existingStyle.id = 'md3-dynamic';
+    document.head.appendChild(existingStyle);
+  }
+
+  let css = ':root {\n';
+  if (lightScheme) {
+    Object.entries(lightScheme).forEach(([prop, value]) => {
+      css += `  ${prop}: ${value};\n`;
+    });
+  }
+  css += '}\n';
+
+  if (darkScheme) {
+    css += '.dark {\n';
+    Object.entries(darkScheme).forEach(([prop, value]) => {
+      css += `  ${prop}: ${value};\n`;
+    });
+    css += '}\n';
+  }
+
+  existingStyle.textContent = css;
+
+  const root = document.documentElement;
+  root.style.setProperty('--primary', seed);
+  root.style.setProperty('--secondary', data.secondaryColor || defaultBranding.secondaryColor);
+
+  if (data.favicon) {
+    let link = document.querySelector<HTMLLinkElement>('link[rel*="icon"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.href = data.favicon;
+  }
+}
+
 export function BrandingProvider({ children }: { children: ReactNode }) {
   const [branding, setBranding] = useState<Branding>(defaultBranding);
 
   useEffect(() => {
-    api('/api/branding')
+    try {
+      const cached = localStorage.getItem(BRANDING_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached) as Branding;
+        if (parsed && parsed.systemName) {
+          setBranding(parsed);
+          applyBrandingTheme(parsed);
+        }
+      }
+    } catch { /* ignore malformed cache */ }
+
+    api('/api/branding', { cache: 'default' })
       .then(data => {
         if (data && data.systemName) {
           setBranding(data);
-          const seed = data.primaryColor || defaultBranding.primaryColor;
-
-          // Generate and apply M3 color scheme from admin's primary color
-          const lightScheme = generateM3Scheme(seed, false);
-          const darkScheme = generateM3Scheme(seed, true);
-
-          // Inject as CSS rules (not inline styles) so .dark class cascade works
-          let existingStyle = document.getElementById('md3-dynamic');
-          if (!existingStyle) {
-            existingStyle = document.createElement('style');
-            existingStyle.id = 'md3-dynamic';
-            document.head.appendChild(existingStyle);
-          }
-
-          let css = ':root {\n';
-          if (lightScheme) {
-            Object.entries(lightScheme).forEach(([prop, value]) => {
-              css += `  ${prop}: ${value};\n`;
-            });
-          }
-          css += '}\n';
-
-          if (darkScheme) {
-            css += '.dark {\n';
-            Object.entries(darkScheme).forEach(([prop, value]) => {
-              css += `  ${prop}: ${value};\n`;
-            });
-            css += '}\n';
-          }
-
-          existingStyle.textContent = css;
-
-          // Legacy aliases as inline styles (no dark mode conflict)
-          const root = document.documentElement;
-          root.style.setProperty('--primary', seed);
-          root.style.setProperty('--secondary', data.secondaryColor || defaultBranding.secondaryColor);
-
-          if (data.favicon) {
-            let link = document.querySelector<HTMLLinkElement>('link[rel*="icon"]');
-            if (!link) {
-              link = document.createElement('link');
-              link.rel = 'icon';
-              document.head.appendChild(link);
-            }
-            link.href = data.favicon;
-          }
+          applyBrandingTheme(data);
+          try { localStorage.setItem(BRANDING_CACHE_KEY, JSON.stringify(data)); } catch { /* quota exceeded */ }
         }
       })
       .catch(() => {});

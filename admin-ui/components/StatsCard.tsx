@@ -1,6 +1,7 @@
 export default function StatsCard({ title, value, subtitle, color = 'var(--md-sys-color-primary)', icon }: {
   title: string; value: string | number; subtitle?: string; color?: string; icon?: string;
 }) {
+  const isMaterialIcon = Boolean(icon && /^[a-z0-9_]+$/i.test(icon));
   return (
     <div
       className="md3-card md3-card--elevated p-4 animate-slide-up"
@@ -18,7 +19,11 @@ export default function StatsCard({ title, value, subtitle, color = 'var(--md-sy
             style={{ backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
             aria-hidden="true"
           >
-            {icon}
+            {isMaterialIcon ? (
+              <span className="material-symbols-outlined text-[26px] leading-none">{icon}</span>
+            ) : (
+              icon
+            )}
           </span>
         )}
       </div>

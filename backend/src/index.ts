@@ -2,8 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import { initializeDatabase } from './db/connection';
-import { sql } from './db/helpers';
-import { DEFAULT_SETTINGS } from './db/schema';
+import { getCachedBranding } from './config/brandingCache';
 import authRouter from './routes/auth';
 import settingsRouter from './routes/settings';
 import coursesRouter from './routes/courses';
@@ -89,9 +88,9 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/branding', async (_req, res) => {
   try {
-    const result = await sql("SELECT value FROM system_settings WHERE key='branding'");
-    if (result.rows.length > 0) return res.json(JSON.parse(result.rows[0].value as string));
-    res.json(DEFAULT_SETTINGS.branding);
+    const branding = await getCachedBranding();
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    res.json(branding);
   } catch {
     res.status(500).json({ error: 'Failed to fetch branding' });
   }

@@ -174,11 +174,27 @@ export async function getOrderCourseTitles(orderId: number): Promise<string[]> {
 /** Admin-editable booking window in hours (default: 7 days). */
 export const DEFAULT_BOOKING_EXPIRY_HOURS = 168;
 
+const EXPIRY_CACHE_TTL_MS = 60_000;
+let cachedExpiryHours: number | null = null;
+let expiryHoursExpiresAt = 0;
+let lastExpirySweepAt = 0;
+
 export async function getBookingExpiryHours(): Promise<number> {
+  const now = Date.now();
+  if (cachedExpiryHours !== null && now < expiryHoursExpiresAt) {
+    return cachedExpiryHours;
+  }
   const result = await sql("SELECT value FROM system_settings WHERE key='bookingExpiryHours'");
-  if (result.rows.length === 0) return DEFAULT_BOOKING_EXPIRY_HOURS;
+  if (result.rows.length === 0) {
+    cachedExpiryHours = DEFAULT_BOOKING_EXPIRY_HOURS;
+    expiryHoursExpiresAt = now + EXPIRY_CACHE_TTL_MS;
+    return DEFAULT_BOOKING_EXPIRY_HOURS;
+  }
   const hours = Number(JSON.parse(String(result.rows[0].value || '{}')).hours);
-  return Number.isFinite(hours) && hours >= 1 ? Math.min(hours, 720) : DEFAULT_BOOKING_EXPIRY_HOURS;
+  const resolved = Number.isFinite(hours) && hours >= 1 ? Math.min(hours, 720) : DEFAULT_BOOKING_EXPIRY_HOURS;
+  cachedExpiryHours = resolved;
+  expiryHoursExpiresAt = now + EXPIRY_CACHE_TTL_MS;
+  return resolved;
 }
 
 export async function setBookingExpiryHours(hours: number): Promise<void> {
@@ -186,6 +202,9 @@ export async function setBookingExpiryHours(hours: number): Promise<void> {
     "INSERT INTO system_settings (key, value) VALUES ('bookingExpiryHours', ?) ON CONFLICT(key) DO UPDATE SET value=?, updated_at=CURRENT_TIMESTAMP",
     JSON.stringify({ hours }), JSON.stringify({ hours }),
   );
+  cachedExpiryHours = hours;
+  expiryHoursExpiresAt = Date.now() + EXPIRY_CACHE_TTL_MS;
+  lastExpirySweepAt = 0;
 }
 
 /** SQLite-format UTC timestamp (`CURRENT_TIMESTAMP` comparable). */
@@ -197,9 +216,15 @@ function utcSqLiteTimestamp(date: Date): string {
  * Cancels pending bookings older than the booking window (status stays
  * `cancelled` with `cancel_reason='expired'` for old clients) and notifies
  * each student. `review` bookings are never expired (admin is reviewing).
+ * Throttled in-memory to at most once per 60s per warm instance.
  * Returns how many bookings were cancelled.
  */
 export async function expireStaleBookings(): Promise<number> {
+  const now = Date.now();
+  if (now - lastExpirySweepAt < EXPIRY_CACHE_TTL_MS) {
+    return 0;
+  }
+  lastExpirySweepAt = now;
   const hours = await getBookingExpiryHours();
   const cutoff = utcSqLiteTimestamp(new Date(Date.now() - hours * 3600 * 1000));
 

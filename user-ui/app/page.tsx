@@ -60,12 +60,12 @@ export default function HomePage() {
 
   useEffect(() => {
     Promise.all([
-      api('/api/courses?featured=1').catch(() => []),
       api('/api/courses').catch(() => []),
       api('/api/categories').catch(() => []),
-    ]).then(([f, c, cats]) => {
-      setFeatured(f || []);
-      setCourses(c || []);
+    ]).then(([c, cats]) => {
+      const allCourses: Course[] = c || [];
+      setFeatured(allCourses.filter((course) => Number(course.featured) === 1));
+      setCourses(allCourses);
       setCategories(cats || []);
     }).finally(() => setLoading(false));
   }, []);
