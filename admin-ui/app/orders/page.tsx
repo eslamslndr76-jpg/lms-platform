@@ -10,6 +10,7 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import Pagination from '../../components/Pagination';
 import ExportButton from '../../components/ExportButton';
 import Skeleton from '../../components/Skeleton';
+import NumberInput from '../../components/NumberInput';
 import { useToast } from '../../components/Toast';
 
 export default function OrdersPage() {
@@ -309,8 +310,8 @@ export default function OrdersPage() {
                 <>
                   <div className="p-3" style={{ backgroundColor: 'var(--md-sys-color-surface-container)', borderRadius: 'var(--md-sys-shape-corner-small)' }}>
                     <span className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>المبلغ</span>
-                    <input type="number" value={editForm.amount}
-                      onChange={e => setEditForm({ ...editForm, amount: Number(e.target.value) })}
+                    <NumberInput min={0} allowDecimal value={editForm.amount}
+                      onChange={v => setEditForm({ ...editForm, amount: v })}
                       className="w-full px-3 py-1.5 rounded-lg border text-sm"
                       style={{ backgroundColor: 'var(--md-sys-color-surface-container-low)', borderColor: 'var(--md-sys-color-outline-variant)', color: 'var(--md-sys-color-on-surface)' }} />
                   </div>

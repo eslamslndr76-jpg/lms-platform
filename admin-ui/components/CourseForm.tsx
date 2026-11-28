@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { compressAndEncode } from '../lib/imageUtils';
+import NumberInput from './NumberInput';
 
 export interface CourseFormValues {
   title_ar: string;
@@ -275,36 +276,33 @@ export default function CourseForm({
             <label className="block text-sm font-medium mb-1" style={{ color: 'var(--md-sys-color-on-surface)' }}>
               الحد الأقصى للطلاب <span style={{ color: 'var(--md-sys-color-error)' }}>*</span>
             </label>
-            <input
-              type="number"
+            <NumberInput
               min={1}
               value={value.max_students}
-              onChange={e => patch({ max_students: Number(e.target.value) })}
+              onChange={v => patch({ max_students: v })}
               className="md3-field"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium mb-1" style={{ color: 'var(--md-sys-color-on-surface)' }}>عدد المحاضرات</label>
-            <input
-              type="number"
+            <NumberInput
               min={0}
               placeholder="مثال: 12"
               value={value.lecture_count}
-              onChange={e => patch({ lecture_count: Number(e.target.value) })}
+              onChange={v => patch({ lecture_count: v })}
               className="md3-field"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium mb-1" style={{ color: 'var(--md-sys-color-on-surface)' }}>مدة المحاضرة (ساعة)</label>
-            <input
-              type="number"
+            <NumberInput
               min={0}
               step="0.5"
               placeholder="مثال: 2"
               value={value.lecture_duration}
-              onChange={e => patch({ lecture_duration: Number(e.target.value) })}
+              onChange={v => patch({ lecture_duration: v })}
               className="md3-field"
             />
           </div>
@@ -336,12 +334,11 @@ export default function CourseForm({
 
         <div>
           <label className="block text-sm font-medium mb-1" style={{ color: 'var(--md-sys-color-on-surface)' }}>سعر الكورس (ج.م — 0 للمجاني)</label>
-          <input
-            type="number"
+          <NumberInput
             min={0}
             placeholder="مثال: 500"
             value={value.price}
-            onChange={e => patch({ price: Number(e.target.value) })}
+            onChange={v => patch({ price: v })}
             className="md3-field"
           />
         </div>

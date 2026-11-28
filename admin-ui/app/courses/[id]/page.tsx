@@ -1579,10 +1579,11 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
             </div>
           )}
           <div>
-            <input placeholder="الحد الأقصى للطلاب" type="number" min="1" max={groupPlaceCap ?? undefined}
+            <input placeholder="الحد الأقصى للطلاب" type="text" inputMode="numeric"
               value={groupForm.max_students}
+              onFocus={e => { if (e.currentTarget.value === '0') setGroupForm({ ...groupForm, max_students: '' }); else if (e.currentTarget.value) e.currentTarget.select(); }}
               onChange={e => {
-                const v = e.target.value;
+                const v = e.target.value.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
                 setGroupForm({
                   ...groupForm,
                   max_students: groupPlaceCap != null && v !== '' && Number(v) > groupPlaceCap ? String(groupPlaceCap) : v,
@@ -1670,10 +1671,11 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
             </div>
           )}
           <div>
-            <input placeholder="الحد الأقصى للطلاب" type="number" min="1" max={editGroupPlaceCap ?? undefined}
+            <input placeholder="الحد الأقصى للطلاب" type="text" inputMode="numeric"
               value={editGroupForm.max_students}
+              onFocus={e => { if (e.currentTarget.value === '0') setEditGroupForm({ ...editGroupForm, max_students: '' }); else if (e.currentTarget.value) e.currentTarget.select(); }}
               onChange={e => {
-                const v = e.target.value;
+                const v = e.target.value.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
                 setEditGroupForm({
                   ...editGroupForm,
                   max_students: editGroupPlaceCap != null && v !== '' && Number(v) > editGroupPlaceCap ? String(editGroupPlaceCap) : v,

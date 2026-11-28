@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { api, downloadFile } from '../../../lib/api';
 import { useToast } from '../../../components/Toast';
 import ConfirmDialog from '../../../components/ConfirmDialog';
+import NumberInput from '../../../components/NumberInput';
 import { compressAndEncode } from '../../../lib/imageUtils';
 
 interface DayContent {
@@ -554,42 +555,38 @@ export default function ProposalDetailPage() {
             </div>
             <div>
               <label className="block text-sm mb-1 text-on-surface-variant">السعر</label>
-              <input
-                type="number"
+              <NumberInput
                 min={0}
                 value={courseForm.price}
-                onChange={(event) => setCourseForm({ ...courseForm, price: Number(event.target.value) })}
+                onChange={(v) => setCourseForm({ ...courseForm, price: v })}
                 className="md3-field"
               />
             </div>
             <div>
               <label className="block text-sm mb-1 text-on-surface-variant">الحد الأقصى للطلاب</label>
-              <input
-                type="number"
+              <NumberInput
                 min={1}
                 value={courseForm.max_students}
-                onChange={(event) => setCourseForm({ ...courseForm, max_students: Number(event.target.value) })}
+                onChange={(v) => setCourseForm({ ...courseForm, max_students: v })}
                 className="md3-field"
               />
             </div>
             <div>
               <label className="block text-sm mb-1 text-on-surface-variant">عدد المحاضرات</label>
-              <input
-                type="number"
+              <NumberInput
                 min={0}
                 value={courseForm.lecture_count}
-                onChange={(event) => setCourseForm({ ...courseForm, lecture_count: Number(event.target.value) })}
+                onChange={(v) => setCourseForm({ ...courseForm, lecture_count: v })}
                 className="md3-field"
               />
             </div>
             <div>
               <label className="block text-sm mb-1 text-on-surface-variant">مدة المحاضرة (ساعة)</label>
-              <input
-                type="number"
+              <NumberInput
                 min={0}
                 step={0.5}
                 value={courseForm.lecture_duration}
-                onChange={(event) => setCourseForm({ ...courseForm, lecture_duration: Number(event.target.value) })}
+                onChange={(v) => setCourseForm({ ...courseForm, lecture_duration: v })}
                 className="md3-field"
               />
             </div>

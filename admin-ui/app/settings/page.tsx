@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { api } from '../../lib/api';
 import Modal from '../../components/Modal';
 import ErrorBoundary from '../../components/ErrorBoundary';
+import NumberInput from '../../components/NumberInput';
 import { compressAndEncode } from '../../lib/imageUtils';
 
 type SettingsTab = 'branding' | 'categories' | 'places' | 'ai' | 'autogroup' | 'notification' | 'survey' | 'announcement' | 'reports' | 'payments' | 'appversion';
@@ -1024,8 +1025,8 @@ export default function SettingsPage() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <input type="number" min={1} max={720} value={bookingHours}
-                  onChange={e => setBookingHours(Number(e.target.value))}
+                <NumberInput min={1} max={720} value={bookingHours}
+                  onChange={setBookingHours}
                   className="md3-field !w-24 text-center tabular-nums" />
                 <span className="text-xs text-on-surface-variant">ساعة</span>
                 <button onClick={saveBookingWindow} disabled={bookingSaving}
@@ -1140,8 +1141,8 @@ export default function SettingsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm mb-1 text-on-surface-variant">الترتيب</label>
-                  <input type="number" min="0" value={paymentForm.sort_order}
-                    onChange={e => setPaymentForm({ ...paymentForm, sort_order: Number(e.target.value) })}
+                  <NumberInput min={0} value={paymentForm.sort_order}
+                    onChange={v => setPaymentForm({ ...paymentForm, sort_order: v })}
                     className="md3-field" />
                 </div>
                 <div>
@@ -1231,8 +1232,9 @@ export default function SettingsPage() {
               </div>
               <div>
                 <label className="block text-sm mb-1 text-on-surface-variant">الحد الأقصى للعدد (السعة)</label>
-                <input type="number" min="1" inputMode="numeric" placeholder="مثال: 30" value={placeForm.capacity}
-                  onChange={e => setPlaceForm({ ...placeForm, capacity: e.target.value })}
+                <input type="text" inputMode="numeric" placeholder="مثال: 30" value={placeForm.capacity}
+                  onFocus={e => { if (e.currentTarget.value === '0') setPlaceForm({ ...placeForm, capacity: '' }); else if (e.currentTarget.value) e.currentTarget.select(); }}
+                  onChange={e => setPlaceForm({ ...placeForm, capacity: e.target.value.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '') })}
                   className="md3-field" />
               </div>
               <button onClick={savePlace} disabled={placeSaving}
@@ -1251,8 +1253,8 @@ export default function SettingsPage() {
           <p className="text-sm text-on-surface-variant">عند تأكيد دفع الطالب، يتم وضعه تلقائياً في مجموعة. هنا يمكنك تحديد الحد الأدنى لعدد الطلاب لكل مجموعة قبل إنشاء مجموعة جديدة.</p>
           <div>
             <label className="block text-sm mb-1 text-on-surface-variant">الحد الأقصى للطلاب في كل مجموعة</label>
-            <input type="number" min="1" value={threshold}
-              onChange={e => setThreshold(Number(e.target.value))}
+            <NumberInput min={1} value={threshold}
+              onChange={setThreshold}
               className="md3-field" />
           </div>
           <button onClick={saveThreshold} disabled={thresholdSaving}
@@ -1373,15 +1375,15 @@ export default function SettingsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm mb-1 text-on-surface-variant">التذكير الأول بعد (أيام)</label>
-                  <input type="number" min={0} max={60} value={surveySettings.reminder1Days}
-                    onChange={e => setSurveySettings(p => ({ ...p, reminder1Days: Number(e.target.value) }))}
+                  <NumberInput min={0} max={60} value={surveySettings.reminder1Days}
+                    onChange={v => setSurveySettings(p => ({ ...p, reminder1Days: v }))}
                     className="md3-field" />
                   <p className="text-xs mt-1 text-on-surface-variant">يُرسل لغير المجيبين فقط.</p>
                 </div>
                 <div>
                   <label className="block text-sm mb-1 text-on-surface-variant">التذكير الثاني بعد (أيام)</label>
-                  <input type="number" min={1} max={120} value={surveySettings.reminder2Days}
-                    onChange={e => setSurveySettings(p => ({ ...p, reminder2Days: Number(e.target.value) }))}
+                  <NumberInput min={1} max={120} value={surveySettings.reminder2Days}
+                    onChange={v => setSurveySettings(p => ({ ...p, reminder2Days: v }))}
                     className="md3-field" />
                   <p className="text-xs mt-1 text-on-surface-variant">لا يُرسل أي تذكير بعد التذكير الثاني.</p>
                 </div>
@@ -1572,8 +1574,8 @@ export default function SettingsPage() {
             </div>
             <div>
               <label className="block text-sm mb-1 text-on-surface-variant">رقم البناء (Build Number)</label>
-              <input type="number" min={1} value={versionForm.buildNumber}
-                onChange={e => setVersionForm({ ...versionForm, buildNumber: Number(e.target.value) })}
+              <NumberInput min={1} value={versionForm.buildNumber}
+                onChange={v => setVersionForm({ ...versionForm, buildNumber: v })}
                 className="md3-field" />
             </div>
             <div className="md:col-span-2">
