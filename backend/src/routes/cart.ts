@@ -3,6 +3,7 @@ import { sql } from '../db/helpers';
 import { authMiddleware } from '../middleware/auth';
 import { requireRole, STUDENT } from '../middleware/rbac';
 import { OPEN_ORDER_STATUSES, findBlockingOrder } from '../services/orderService';
+import { getRunningInstructorsByCourseIds } from '../services/groupService';
 
 const router = Router();
 
@@ -36,7 +37,13 @@ router.get('/', authMiddleware, requireRole(STUDENT), async (req: Request, res: 
        ORDER BY ci.created_at DESC`,
       userId,
     );
-    const items = result.rows.map((r: any) => r);
+    const instructorMap = await getRunningInstructorsByCourseIds(
+      result.rows.map((r: any) => Number(r.course_id)),
+    );
+    const items = result.rows.map((r: any) => ({
+      ...r,
+      instructor: instructorMap.get(Number(r.course_id)) || '',
+    }));
     const total = items.reduce((sum: number, i: any) => sum + Number(i.price), 0);
     res.json({ items, total, count: items.length });
   } catch {
@@ -123,7 +130,15 @@ router.get('/suggestions', authMiddleware, requireRole(STUDENT), async (req: Req
        ORDER BY c.created_at DESC LIMIT 4`,
       ...cartIds,
     );
-    res.json(result.rows);
+    const instructorMap = await getRunningInstructorsByCourseIds(
+      result.rows.map((r: any) => Number(r.id)),
+    );
+    res.json(
+      result.rows.map((r: any) => ({
+        ...r,
+        instructor: instructorMap.get(Number(r.id)) || '',
+      })),
+    );
   } catch {
     res.status(500).json({ error: 'Failed to fetch suggestions' });
   }

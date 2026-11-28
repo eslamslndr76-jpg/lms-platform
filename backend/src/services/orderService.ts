@@ -1,5 +1,6 @@
 import { sql } from '../db/helpers';
 import { sendNotification } from './externalNotificationService';
+import { getRunningInstructorsByCourseIds } from './groupService';
 
 /**
  * Orders are headers with N `order_items` rows. These helpers attach the items
@@ -42,6 +43,10 @@ export async function getItemsByOrderIds(ids: number[]): Promise<Map<number, Cou
     ...ids,
   );
 
+  const instructorMap = await getRunningInstructorsByCourseIds(
+    (result.rows as any[]).map((r) => Number(r.course_id)),
+  );
+
   for (const row of result.rows as any[]) {
     const orderId = Number(row.order_id);
     if (!map.has(orderId)) map.set(orderId, []);
@@ -50,7 +55,7 @@ export async function getItemsByOrderIds(ids: number[]): Promise<Map<number, Cou
       price: Number(row.price),
       title_ar: row.title_ar || '',
       title_en: row.title_en || '',
-      instructor: row.instructor || '',
+      instructor: instructorMap.get(Number(row.course_id)) || '',
       course_mode: row.course_mode || '',
       image_url: row.image_url || null,
     });

@@ -3,6 +3,7 @@ import { sql } from '../db/helpers';
 import { authMiddleware, optionalAuth } from '../middleware/auth';
 import { requireRole, requirePermission, ADMIN, EMPLOYEE } from '../middleware/rbac';
 import * as announcementService from '../services/announcementService';
+import { getRunningInstructorsByCourseIds } from '../services/groupService';
 
 const router = Router();
 
@@ -41,6 +42,10 @@ router.get('/', optionalAuth, async (req: Request, res: Response) => {
       }
       rows = rows.map((r: any) => ({ ...r, ...fillMap[r.id] }));
     }
+
+    // Expose the active/pending group's instructor as `course.instructor` across all clients.
+    const instructorMap = await getRunningInstructorsByCourseIds(rows.map((r: any) => Number(r.id)));
+    rows = rows.map((r: any) => ({ ...r, instructor: instructorMap.get(Number(r.id)) || '' }));
 
     res.json(rows);
   } catch {
@@ -81,6 +86,9 @@ router.get('/:id', optionalAuth, async (req: Request, res: Response) => {
       (course as any).group_max = Number(groupFill.rows[0].group_max);
       (course as any).group_current = Number(groupFill.rows[0].group_current);
     }
+
+    const instructorMap = await getRunningInstructorsByCourseIds([Number(req.params.id)]);
+    (course as any).instructor = instructorMap.get(Number(req.params.id)) || '';
 
     res.json(course);
   } catch {

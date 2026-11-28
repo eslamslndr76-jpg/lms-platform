@@ -184,7 +184,7 @@ async function recalcStatus(groupId: number): Promise<void> {
  * fresh pending group so new students have a place to be assigned.
  */
 async function createNextGroupIfNeeded(courseId: number): Promise<number | null> {
-  const course = await sql('SELECT prevent_overlap, instructor, max_students FROM courses WHERE id=?', courseId);
+  const course = await sql('SELECT prevent_overlap, max_students FROM courses WHERE id=?', courseId);
   if (course.rows.length === 0 || !Number((course.rows[0] as any).prevent_overlap)) return null;
 
   const groupCount = await sql(
@@ -192,13 +192,12 @@ async function createNextGroupIfNeeded(courseId: number): Promise<number | null>
     courseId,
   );
   const nextNum = Number(groupCount.rows[0].cnt) + 1;
-  const instructor = (course.rows[0] as any).instructor || '';
   const maxStudents = (course.rows[0] as any).max_students || null;
 
   const created = await sql(
     `INSERT INTO groups (course_id, name, instructor_name, max_students, status, is_active)
      VALUES (?,?,?,?,'pending',1)`,
-    courseId, `مجموعة ${nextNum}`, instructor, maxStudents,
+    courseId, `مجموعة ${nextNum}`, '', maxStudents,
   );
   return Number(created.lastInsertRowid);
 }
@@ -517,6 +516,34 @@ async function loadInstructorAccount(
   return result.rows[0] as any;
 }
 
+/**
+ * Returns the instructor name of the primary running group (active preferred
+ * over pending, newest group first) for each course ID.
+ */
+export async function getRunningInstructorsByCourseIds(courseIds: number[]): Promise<Map<number, string>> {
+  const map = new Map<number, string>();
+  const uniqueIds = Array.from(new Set(courseIds.map(Number).filter((id) => Number.isFinite(id) && id > 0)));
+  if (uniqueIds.length === 0) return map;
+
+  const ph = uniqueIds.map(() => '?').join(',');
+  const res = await sql(
+    `SELECT g.course_id,
+            COALESCE(NULLIF(TRIM(u.name), ''), NULLIF(TRIM(g.instructor_name), ''), '') AS instructor_name
+     FROM groups g
+     LEFT JOIN users u ON g.instructor_user_id = u.id
+     WHERE g.course_id IN (${ph}) AND g.status IN ('active', 'pending')
+     ORDER BY CASE WHEN g.status = 'active' THEN 0 ELSE 1 END, g.id DESC`,
+    ...uniqueIds,
+  );
+  for (const row of res.rows as any[]) {
+    const cid = Number(row.course_id);
+    if (!map.has(cid)) {
+      map.set(cid, String(row.instructor_name || '').trim());
+    }
+  }
+  return map;
+}
+
 export async function createGroup(data: {
   course_id: number;
   name: string;
@@ -561,12 +588,8 @@ export async function createGroup(data: {
   }
   const effectiveMax = place ? (requestedMax == null ? place.capacity : requestedMax) : requestedMax;
 
-  // Auto-fill instructor from course if not provided
-  let instructor = instructorAccount?.name || instructor_name || '';
-  if (!instructor) {
-    const course = await sql('SELECT instructor FROM courses WHERE id=?', course_id);
-    if (course.rows.length > 0) instructor = (course.rows[0] as any).instructor || '';
-  }
+  // Instructor is assigned at the group level only (never inherited from courses.instructor).
+  const instructor = instructorAccount?.name || instructor_name || '';
 
   // Prevent duplicate pending groups for the same course
   const hasPending = await checkPendingExists(course_id);
@@ -689,6 +712,10 @@ export async function updateGroup(id: number, data: {
     if (data.instructor_user_id == null) {
       sets.push('instructor_user_id=?');
       params.push(null);
+      if (data.instructor_name === undefined) {
+        sets.push('instructor_name=?');
+        params.push('');
+      }
     } else {
       const account = await loadInstructorAccount(Number(data.instructor_user_id));
       sets.push('instructor_user_id=?', 'instructor_name=?');
@@ -773,11 +800,32 @@ export async function batchUpdateGroupStatus(ids: number[], status: string): Pro
   return updated;
 }
 
-export async function batchUpdateGroupInstructor(ids: number[], instructorName: string): Promise<number> {
+export async function batchUpdateGroupInstructor(
+  ids: number[],
+  instructorName?: string,
+  instructorUserId?: number | null,
+): Promise<number> {
+  let resolvedUserId: number | null | undefined = instructorUserId;
+  let resolvedName = instructorName?.trim() ?? '';
+  if (instructorUserId !== undefined) {
+    if (instructorUserId == null) {
+      resolvedUserId = null;
+      resolvedName = '';
+    } else {
+      const account = await loadInstructorAccount(Number(instructorUserId));
+      resolvedUserId = account.id;
+      resolvedName = account.name;
+    }
+  }
+
   let updated = 0;
   for (const id of ids) {
     try {
-      await sql('UPDATE groups SET instructor_name=? WHERE id=?', instructorName, id);
+      if (resolvedUserId !== undefined) {
+        await sql('UPDATE groups SET instructor_user_id=?, instructor_name=? WHERE id=?', resolvedUserId, resolvedName, id);
+      } else {
+        await sql('UPDATE groups SET instructor_name=? WHERE id=?', resolvedName, id);
+      }
       updated++;
     } catch { /* skip */ }
   }

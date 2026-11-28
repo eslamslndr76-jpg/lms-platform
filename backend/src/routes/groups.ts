@@ -257,13 +257,21 @@ router.post('/batch/status', authMiddleware, requireRole(ADMIN, EMPLOYEE), async
 // PATCH /api/groups/batch/instructor
 router.patch('/batch/instructor', authMiddleware, requireRole(ADMIN, EMPLOYEE), async (req: Request, res: Response) => {
   try {
-    const { ids, instructor_name } = req.body;
+    const { ids, instructor_name, instructor_user_id } = req.body;
     if (!Array.isArray(ids) || ids.length === 0) return res.status(400).json({ error: 'ids array required' });
-    if (!instructor_name) return res.status(400).json({ error: 'instructor_name required' });
-    const updated = await groupService.batchUpdateGroupInstructor(ids, instructor_name);
+    if (instructor_user_id === undefined && !instructor_name) {
+      return res.status(400).json({ error: 'instructor_user_id or instructor_name required' });
+    }
+    const parsedUserId =
+      instructor_user_id === undefined
+        ? undefined
+        : instructor_user_id === null || instructor_user_id === ''
+          ? null
+          : Number(instructor_user_id);
+    const updated = await groupService.batchUpdateGroupInstructor(ids, instructor_name, parsedUserId);
     res.json({ message: `${updated} groups updated`, updated });
   } catch (err: any) {
-    res.status(500).json({ error: err?.message || 'Failed to batch update instructor' });
+    res.status(err?.status || 500).json({ error: err?.message || 'Failed to batch update instructor' });
   }
 });
 

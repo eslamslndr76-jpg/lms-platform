@@ -13,7 +13,6 @@ export interface CourseFormValues {
   max_students: number;
   lecture_count: number;
   lecture_duration: number;
-  instructor: string;
   materials_url: string;
   course_mode: string;
   featured: boolean;
@@ -35,7 +34,6 @@ export const EMPTY_COURSE_FORM: CourseFormValues = {
   max_students: 30,
   lecture_count: 0,
   lecture_duration: 0,
-  instructor: '',
   materials_url: '',
   course_mode: 'online',
   featured: false,
@@ -59,7 +57,6 @@ export function courseToFormValues(c: any): CourseFormValues {
     max_students: Number(c?.max_students || 30),
     lecture_count: Number(c?.lecture_count || 0),
     lecture_duration: Number(c?.lecture_duration || 0),
-    instructor: c?.instructor || '',
     materials_url: c?.materials_url || '',
     course_mode: c?.course_mode || 'online',
     featured: Boolean(Number(c?.featured)),
@@ -98,8 +95,6 @@ interface CourseFormProps {
   value: CourseFormValues;
   onChange: (next: CourseFormValues) => void;
   categories: any[];
-  /** Active instructor accounts from /api/groups/instructor-accounts */
-  instructors?: { id: number; name: string; email: string }[];
   saving: boolean;
   submitLabel: string;
   onSubmit: () => void;
@@ -110,7 +105,6 @@ export default function CourseForm({
   value,
   onChange,
   categories,
-  instructors = [],
   saving,
   submitLabel,
   onSubmit,
@@ -276,33 +270,7 @@ export default function CourseForm({
           تفاصيل التدريب والمحتوى
         </h4>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-sm font-medium mb-1" style={{ color: 'var(--md-sys-color-on-surface)' }}>المحاضر</label>
-            <select
-              value={value.instructor}
-              onChange={e => patch({ instructor: e.target.value })}
-              className="md3-field"
-            >
-              <option value="">— اختر المحاضر —</option>
-              {value.instructor && !instructors.some((inst) => inst.name === value.instructor) && (
-                <option value={value.instructor}>
-                  {value.instructor} (غير مرتبط بحساب نشط)
-                </option>
-              )}
-              {instructors.map((inst) => (
-                <option key={inst.id} value={inst.name}>
-                  {inst.name} ({inst.email})
-                </option>
-              ))}
-            </select>
-            {instructors.length === 0 && (
-              <p className="text-xs mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                لا توجد حسابات محاضرين نشطة — أضف حساباً بدور محاضر من إدارة المستخدمين.
-              </p>
-            )}
-          </div>
-
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="block text-sm font-medium mb-1" style={{ color: 'var(--md-sys-color-on-surface)' }}>
               الحد الأقصى للطلاب <span style={{ color: 'var(--md-sys-color-error)' }}>*</span>

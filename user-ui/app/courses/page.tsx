@@ -238,7 +238,7 @@ export default function CoursesPage() {
   const stats = useMemo(
     () => [
       { icon: 'menu_book', value: courses.length, label: 'كورس متاح' },
-      { icon: 'person', value: new Set(courses.filter((c) => c.instructor).map((c) => c.instructor)).size, label: 'مدرب' },
+      { icon: 'person', value: new Set(courses.filter((c) => c.instructor).map((c) => c.instructor)).size, label: 'محاضر' },
       { icon: 'folder', value: categories.length, label: 'قسم' },
       { icon: 'computer', value: new Set(courses.filter((c) => c.course_mode).map((c) => c.course_mode)).size, label: 'نوع تدريب' },
     ],

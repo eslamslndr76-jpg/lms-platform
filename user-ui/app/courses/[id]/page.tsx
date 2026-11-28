@@ -453,7 +453,7 @@ export default function CourseDetailPage() {
               style={{ animationDelay: '0.2s' }}
             >
               {course.instructor && (
-                <StatCard icon="🧑‍🏫" label="المدرب" value={course.instructor} />
+                <StatCard icon="🧑‍🏫" label="المحاضر" value={course.instructor} />
               )}
               {course.lecture_count ? (
                 <StatCard icon="📚" label="المحاضرات" value={`${course.lecture_count} محاضرة`} />

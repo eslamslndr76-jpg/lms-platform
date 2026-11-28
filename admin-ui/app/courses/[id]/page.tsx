@@ -1023,18 +1023,23 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
   };
 
   const batchUpdateInstructor = async () => {
-    if (!batchInstructorValue.trim()) return;
     setBatchLoading(true);
     try {
       const ids = Array.from(selectedGroupIds);
-      await api('/api/groups/batch/instructor', { method: 'PATCH', body: JSON.stringify({ ids, instructor_name: batchInstructorValue }) });
-      toast(`تم تغيير مدرب ${ids.length} مجموعة`, 'success');
+      await api('/api/groups/batch/instructor', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ids,
+          instructor_user_id: batchInstructorValue ? Number(batchInstructorValue) : null,
+        }),
+      });
+      toast(`تم تحديث المحاضر لـ ${ids.length} مجموعة`, 'success');
       setBatchInstructorModal(false);
       setBatchInstructorValue('');
       setSelectedGroupIds(new Set());
       loadGroups();
-    } catch {
-      toast('فشل تغيير المدرب الجماعي', 'error');
+    } catch (err: any) {
+      toast(err?.message || 'فشل تغيير المحاضر الجماعي', 'error');
     }
     setBatchLoading(false);
   };
@@ -1216,12 +1221,6 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
                 <span style={{ color: 'var(--md-sys-color-on-surface)' }}>{course.max_students} طالب</span>
               </div>
             )}
-            {course.instructor && (
-              <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--md-sys-color-surface-container)' }}>
-                <span className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>المحاضر</span>
-                <span style={{ color: 'var(--md-sys-color-on-surface)' }}>{course.instructor}</span>
-              </div>
-            )}
             {course.materials_url && (
               <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--md-sys-color-surface-container)' }}>
                 <span className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>المادة العلمية</span>
@@ -1270,13 +1269,7 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
                 variant="soft"
               />
               <button onClick={() => {
-                const matchedInst = course?.instructor
-                  ? instructorAccounts.find((a: any) => a.name === course.instructor)
-                  : null;
-                setGroupForm({
-                  name: '', location: '', place_id: '', max_students: '', status: 'pending',
-                  instructor_user_id: matchedInst ? String(matchedInst.id) : '',
-                });
+                setGroupForm({ name: '', location: '', place_id: '', max_students: '', status: 'pending', instructor_user_id: '' });
                 setGroupPlaceCap(null);
                 setGroupPlaceInfo({ conflicts: [], groups: [] });
                 setAddGroupModal(true);
@@ -1323,7 +1316,7 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
                 style={{ backgroundColor: 'var(--md-sys-color-info-container)', color: 'var(--md-sys-color-on-info-container)' }}>📋 تغيير الحالة</button>
               <button onClick={() => { setBatchInstructorValue(''); setBatchInstructorModal(true); }} disabled={batchLoading}
                 className="md3-btn md3-btn--outlined text-xs"
-                style={{ backgroundColor: 'var(--md-sys-color-tertiary-container)', color: 'var(--md-sys-color-tertiary)' }}>🔄 تغيير المدرب</button>
+                style={{ backgroundColor: 'var(--md-sys-color-tertiary-container)', color: 'var(--md-sys-color-tertiary)' }}>🔄 تغيير المحاضر</button>
               <button onClick={() => setConfirmBatchDelete(true)} disabled={batchLoading}
                 className="md3-btn md3-btn--outlined text-xs"
                 style={{ backgroundColor: 'var(--md-sys-color-error-container)', color: 'var(--md-sys-color-error)' }}>🗑️ حذف</button>
@@ -1544,7 +1537,6 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
           value={editForm}
           onChange={setEditForm}
           categories={categories}
-          instructors={instructorAccounts}
           saving={saving}
           submitLabel="حفظ التعديلات"
           onSubmit={saveEdit}
@@ -1562,15 +1554,15 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
             <span style={{ color: 'var(--md-sys-color-primary)' }}>{course?.title_ar}</span>
           </div>
           <div>
-            <label className="text-sm block mb-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>حساب المحاضر</label>
+            <label className="text-sm block mb-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>المحاضر</label>
             <select value={groupForm.instructor_user_id} onChange={e => setGroupForm({ ...groupForm, instructor_user_id: e.target.value })}
               className="md3-field">
-              <option value="">بدون حساب{course?.instructor ? ` — ${course.instructor}` : ''}</option>
+              <option value="">بدون حساب محاضر</option>
               {instructorAccounts.map((account: any) => (
-                <option key={account.id} value={account.id}>{account.name}</option>
+                <option key={account.id} value={account.id}>{account.name} ({account.email})</option>
               ))}
             </select>
-            <p className="text-xs mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>يربط المجموعة بحساب المحاضر لتقييم الطلاب وإشعاره.</p>
+            <p className="text-xs mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>يربط المجموعة بحساب المحاضر لإشعاره وتقييم الطلاب وعرض اسمه في الكورس.</p>
           </div>
           {course?.course_mode === 'offline' ? (
             <select value={groupForm.place_id} onChange={e => handleSelectGroupPlace(e.target.value)}
@@ -1651,15 +1643,15 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
             <span style={{ color: 'var(--md-sys-color-primary)' }}>{course?.title_ar}</span>
           </div>
           <div>
-            <label className="text-sm block mb-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>حساب المحاضر</label>
+            <label className="text-sm block mb-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>المحاضر</label>
             <select value={editGroupForm.instructor_user_id || ''} onChange={e => setEditGroupForm({ ...editGroupForm, instructor_user_id: e.target.value })}
               className="md3-field">
-              <option value="">بدون حساب{course?.instructor ? ` — ${course.instructor}` : ''}</option>
+              <option value="">بدون حساب محاضر</option>
               {instructorAccounts.map((account: any) => (
-                <option key={account.id} value={account.id}>{account.name}</option>
+                <option key={account.id} value={account.id}>{account.name} ({account.email})</option>
               ))}
             </select>
-            <p className="text-xs mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>حساب المحاضر يستقبل إشعار فتح التقييم.</p>
+            <p className="text-xs mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>حساب المحاضر يستقبل إشعار فتح التقييم ويظهر اسمه في الكورس.</p>
           </div>
           {course?.course_mode === 'offline' ? (
             <select value={editGroupForm.place_id || ''} onChange={e => handleSelectEditGroupPlace(e.target.value)}
@@ -2734,15 +2726,24 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
         </div>
       </Modal>
 
-      <Modal open={batchInstructorModal} onClose={() => setBatchInstructorModal(false)} title={`تغيير مدرب ${selectedGroupIds.size} مجموعة`}>
+      <Modal open={batchInstructorModal} onClose={() => setBatchInstructorModal(false)} title={`تغيير محاضر ${selectedGroupIds.size} مجموعة`}>
         <div className="space-y-3">
-          <input placeholder="اسم المدرب الجديد" value={batchInstructorValue}
+          <select
+            value={batchInstructorValue}
             onChange={e => setBatchInstructorValue(e.target.value)}
-            className="md3-field" />
-          <button onClick={batchUpdateInstructor} disabled={!batchInstructorValue.trim() || batchLoading}
+            className="md3-field"
+          >
+            <option value="">بدون حساب محاضر (إلغاء الربط)</option>
+            {instructorAccounts.map((account: any) => (
+              <option key={account.id} value={account.id}>
+                {account.name} ({account.email})
+              </option>
+            ))}
+          </select>
+          <button onClick={batchUpdateInstructor} disabled={batchLoading}
             className="md3-btn md3-btn--filled w-full font-medium"
             style={{ backgroundColor: 'var(--md-sys-color-primary)' }}>
-            {batchLoading ? 'جاري...' : 'تغيير المدرب'}
+            {batchLoading ? 'جاري...' : 'تغيير المحاضر'}
           </button>
         </div>
       </Modal>
