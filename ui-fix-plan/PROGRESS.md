@@ -21,6 +21,7 @@
 أضف سطراً عند التوقف أو الانتهاء (الأحدث فوق):
 `التاريخ والوقت — الوكيل — المهمة — ما تم — ما بقي / ملاحظات`
 
+- 2026-11-28 22:45 — Gemini — Course Instructor Dropdown — تغيير حقل «اسم المدرب» في `CourseForm` إلى قائمة منسدلة «المحاضر» تعرض حسابات المحاضرين النشطة من `/api/groups/instructor-accounts` (مع حفظ القيم القديمة وتنبيه عند عدم وجود حسابات)، تمرير القائمة في `courses` و`courses/[id]`، ومطابقة اختيار المحاضر تلقائياً عند إضافة مجموعة جديدة — typecheck ✅
 - 2026-11-29 00:38 — Gemini — Cleanup Phase 6 — إزالة `progressColors` المصفوفة غير المستخدمة و`useBranding()` import من `my-courses`، `sloganAr`/`primaryColor`/`secondaryColor` من `download`، وروابط CORS القديمة `x2-hims` (3 أصول) من `backend/src/index.ts` — typecheck ✅ — merged to main
 - 2026-11-28 22:25 — Gemini — Cleanup Phase 4b — إلغاء تبويب الشهادات من الإعدادات ونقل `directorName` للعلامة التجارية، جعل «جميع الشهادات» التبويب الافتراضي، وفتح الاستبيان دائماً بدون مدة إغلاق (`surveyService.ts`, `settings`, `courses/[id]`, `user-ui`, `api-contract.md`) — typecheck ✅ lint ✅
 - 2026-11-28 22:16 — Gemini — Cleanup Phases 1-5 — إزالة الملفات والمجلدات الميتة (`course-detail/`, `glare-card.tsx`, `gemini.ts`, `aiKeys`, `bluetooth` label, `next/image` في download)، توحيد فورم الكورس (`CourseForm`) وتبويب المعلومات و`POST /api/courses`، مزامنة مسار الدفع الكاش وإزالة `sender_phone` وبقايا التحويل الرقمي من الإعدادات والطلبات، مزامنة إعدادات الشهادات، وتوحيد ألوان الحالات بـ M3 — typecheck ✅ lint ✅ — بقي في `cleanup-plan.md` المرحلة 6 الاختيارية بانتظار قرار المالك

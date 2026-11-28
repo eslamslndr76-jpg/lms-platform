@@ -20,6 +20,7 @@ export default function CoursesPage() {
   const { toast } = useToast();
   const [courses, setCourses] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+  const [instructors, setInstructors] = useState<{ id: number; name: string; email: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [addModal, setAddModal] = useState(false);
@@ -48,6 +49,10 @@ export default function CoursesPage() {
       const cats = await api('/api/categories');
       setCategories(cats);
     } catch { /* categories optional */ }
+    try {
+      const insts = await api('/api/groups/instructor-accounts');
+      if (Array.isArray(insts)) setInstructors(insts);
+    } catch { /* instructors optional */ }
     setLoading(false);
   };
 
@@ -247,6 +252,7 @@ export default function CoursesPage() {
           value={addForm}
           onChange={setAddForm}
           categories={categories}
+          instructors={instructors}
           saving={saving}
           submitLabel="إضافة الكورس"
           onSubmit={addCourse}
@@ -258,6 +264,7 @@ export default function CoursesPage() {
           value={editForm}
           onChange={setEditForm}
           categories={categories}
+          instructors={instructors}
           saving={saving}
           submitLabel="حفظ التعديلات"
           onSubmit={saveEdit}

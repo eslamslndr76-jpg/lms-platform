@@ -98,6 +98,8 @@ interface CourseFormProps {
   value: CourseFormValues;
   onChange: (next: CourseFormValues) => void;
   categories: any[];
+  /** Active instructor accounts from /api/groups/instructor-accounts */
+  instructors?: { id: number; name: string; email: string }[];
   saving: boolean;
   submitLabel: string;
   onSubmit: () => void;
@@ -108,6 +110,7 @@ export default function CourseForm({
   value,
   onChange,
   categories,
+  instructors = [],
   saving,
   submitLabel,
   onSubmit,
@@ -275,13 +278,29 @@ export default function CourseForm({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium mb-1" style={{ color: 'var(--md-sys-color-on-surface)' }}>اسم المدرب</label>
-            <input
-              placeholder="مثال: د. محمد أحمد"
+            <label className="block text-sm font-medium mb-1" style={{ color: 'var(--md-sys-color-on-surface)' }}>المحاضر</label>
+            <select
               value={value.instructor}
               onChange={e => patch({ instructor: e.target.value })}
               className="md3-field"
-            />
+            >
+              <option value="">— اختر المحاضر —</option>
+              {value.instructor && !instructors.some((inst) => inst.name === value.instructor) && (
+                <option value={value.instructor}>
+                  {value.instructor} (غير مرتبط بحساب نشط)
+                </option>
+              )}
+              {instructors.map((inst) => (
+                <option key={inst.id} value={inst.name}>
+                  {inst.name} ({inst.email})
+                </option>
+              ))}
+            </select>
+            {instructors.length === 0 && (
+              <p className="text-xs mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                لا توجد حسابات محاضرين نشطة — أضف حساباً بدور محاضر من إدارة المستخدمين.
+              </p>
+            )}
           </div>
 
           <div>

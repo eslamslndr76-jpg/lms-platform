@@ -1218,7 +1218,7 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
             )}
             {course.instructor && (
               <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--md-sys-color-surface-container)' }}>
-                <span className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>المدرب</span>
+                <span className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>المحاضر</span>
                 <span style={{ color: 'var(--md-sys-color-on-surface)' }}>{course.instructor}</span>
               </div>
             )}
@@ -1270,7 +1270,13 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
                 variant="soft"
               />
               <button onClick={() => {
-                setGroupForm({ name: '', location: '', place_id: '', max_students: '', status: 'pending', instructor_user_id: '' });
+                const matchedInst = course?.instructor
+                  ? instructorAccounts.find((a: any) => a.name === course.instructor)
+                  : null;
+                setGroupForm({
+                  name: '', location: '', place_id: '', max_students: '', status: 'pending',
+                  instructor_user_id: matchedInst ? String(matchedInst.id) : '',
+                });
                 setGroupPlaceCap(null);
                 setGroupPlaceInfo({ conflicts: [], groups: [] });
                 setAddGroupModal(true);
@@ -1538,6 +1544,7 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
           value={editForm}
           onChange={setEditForm}
           categories={categories}
+          instructors={instructorAccounts}
           saving={saving}
           submitLabel="حفظ التعديلات"
           onSubmit={saveEdit}
