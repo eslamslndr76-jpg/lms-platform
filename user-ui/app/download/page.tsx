@@ -6,7 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useBranding } from '../../components/BrandingProvider';
 
 export default function DownloadPage() {
-  const { systemName, sloganAr, primaryColor, secondaryColor } = useBranding();
+  const { systemName } = useBranding();
   const [downloadUrl, setDownloadUrl] = useState('/downloads/training-unit.apk');
   const [appVersion, setAppVersion] = useState('1.0.8');
   const [copied, setCopied] = useState(false);

@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
-import { useBranding } from '../../../components/BrandingProvider';
 import { Skeleton } from '../../../components/Skeleton';
 import M3BottomSheet from '../../../components/M3BottomSheet';
 import { loginUrl } from '../../../lib/redirect';
@@ -61,12 +60,6 @@ const statusLabels: Record<string, string> = {
   cancelled: 'ملغي',
 };
 
-const progressColors = [
-  { threshold: 80, color: 'var(--md-sys-color-error)', label: 'أوشكت على الانتهاء!' },
-  { threshold: 50, color: 'var(--md-sys-color-warning)', label: 'استمر!' },
-  { threshold: 0, color: 'var(--md-sys-color-success)', label: 'بداية قوية!' },
-];
-
 function getProgressColor(pct: number): string {
   if (pct >= 80) return 'var(--md-sys-color-error)';
   if (pct >= 50) return 'var(--md-sys-color-warning)';
@@ -104,7 +97,6 @@ function getProgressIcon(pct: number, isComplete: boolean): string {
 
 export default function MyCoursesPage() {
   const { user, loading: authLoading } = useAuth();
-  const { primaryColor, secondaryColor } = useBranding();
   const router = useRouter();
   const [groups, setGroups] = useState<MyGroup[]>([]);
   const [loading, setLoading] = useState(true);
