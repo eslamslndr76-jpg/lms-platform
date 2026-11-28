@@ -166,9 +166,9 @@
 | `PUT /api/surveys/my/:groupId/draft` | حفظ تلقائي |
 | `POST /api/surveys/my/:groupId/submit` | إرسال نهائي (مرة واحدة)؛ الرد يضاف إليه `certificate: { id, serial_id } \| null` — تُصدَر الشهادة تلقائياً بعد التسليم إن كان للطالب طلب `paid` للكورس ولا شهادة نشطة (بلا حد أدنى للحضور؛ فشل الإصدار لا يفشل التسليم) |
 
-عنصر القائمة: `{ group_id, group_name, course_title, course_mode, completed_at, closes_at, days_left, status, answered_at, updated_at }`، `status`: `pending` \| `draft` \| `submitted` \| `closed`.
+عنصر القائمة: `{ group_id, group_name, course_title, course_mode, completed_at, closes_at, days_left, status, answered_at, updated_at }`، `status`: `pending` \| `draft` \| `submitted` (الاستبيان يبقى مفتوحاً بعد إنهاء المجموعة بلا مدة إغلاق، لذا `closes_at: null`, `days_left: 0`).
 
-`GET my/:groupId` → `{ available, status (not_open|closed|submitted|draft|pending), can_edit, is_closed, closes_at, days_left, group:{...}, student:{name}, sections:[{key,title,items:[{key,label}]}], helped, notes_label, scale:[{value,label}] (1..5), settings:{openDays}, response }`.
+`GET my/:groupId` → `{ available, status (not_open|submitted|draft|pending), can_edit, is_closed (false), closes_at (null), days_left (0), group:{...}, student:{name}, sections:[{key,title,items:[{key,label}]}], helped, notes_label, scale:[{value,label}] (1..5), settings:{openDays}, response }`.
 
 جسم الحفظ/الإرسال: `{ "answers": { "<item key>": 1..5 }, "is_anonymous": false, "current_step": 2 }` — أي بند ناقص يرفض الإرسال (400).
 

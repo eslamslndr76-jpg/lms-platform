@@ -89,9 +89,6 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
   const [surveySearch, setSurveySearch] = useState('');
   const [surveyDetail, setSurveyDetail] = useState<any | null>(null);
   const [surveyExporting, setSurveyExporting] = useState(false);
-  const [surveyExtendOpen, setSurveyExtendOpen] = useState(false);
-  const [surveyExtendDate, setSurveyExtendDate] = useState('');
-  const [surveyExtendSaving, setSurveyExtendSaving] = useState(false);
 
   // Instructor evaluation of the group's students (edit-plan.md §5)
   const [instructorEval, setInstructorEval] = useState<any>(null);
@@ -455,34 +452,6 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
       toast(err?.message || 'فشل إرسال التذكير', 'error');
     } finally {
       setSurveyReminding(false);
-    }
-  };
-
-  const openSurveyExtend = () => {
-    const current = surveyStats?.group?.closes_at ? new Date(surveyStats.group.closes_at) : null;
-    const base = current && !Number.isNaN(current.getTime()) ? current : new Date();
-    base.setDate(base.getDate() + 7);
-    const iso = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
-    setSurveyExtendDate(iso);
-    setSurveyExtendOpen(true);
-  };
-
-  const saveSurveyExtend = async () => {
-    if (!detailGroup || !surveyExtendDate || surveyExtendSaving) return;
-    setSurveyExtendSaving(true);
-    try {
-      const closesAt = new Date(`${surveyExtendDate}T23:59:59`).toISOString();
-      await api(`/api/surveys/group/${detailGroup.id}/window`, {
-        method: 'PUT',
-        body: JSON.stringify({ closes_at: closesAt }),
-      });
-      setSurveyExtendOpen(false);
-      toast('تم تمديد مدة الاستبيان', 'success');
-      await loadSurvey(detailGroup.id);
-    } catch (err: any) {
-      toast(err?.message || 'فشل تمديد المدة', 'error');
-    } finally {
-      setSurveyExtendSaving(false);
     }
   };
 
@@ -1960,24 +1929,18 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
                       </div>
                     </div>
 
-                    {/* النافذة والتذكيرات */}
+                    {/* حالة الاستبيان والتذكيرات */}
                     <div className="p-4 rounded-xl space-y-2" style={{ backgroundColor: 'var(--md-sys-color-surface-container)' }}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="text-sm" style={{ color: 'var(--md-sys-color-on-surface)' }}>
-                          <span className="font-bold">نافذة الاستبيان:</span>{' '}
-                          {surveyStats.group.closes_at
-                            ? `تُغلق في ${new Date(surveyStats.group.closes_at).toLocaleString('ar-EG')}`
-                            : 'غير محددة'}
+                          <span className="font-bold">حالة الاستبيان:</span>{' '}
+                          مفتوح دائماً بعد إنهاء المجموعة (بدون مدة إغلاق)
                         </div>
                         <div className="flex gap-2">
                           <button onClick={remindSurveyPending} disabled={surveyReminding || surveyStats.pending === 0}
                             className="md3-btn md3-btn--filled text-sm"
                             style={{ backgroundColor: 'var(--md-sys-color-warning)', color: 'var(--md-sys-color-on-warning)' }}>
                             {surveyReminding ? 'جاري الإرسال...' : '🔔 تذكير الباقين'}
-                          </button>
-                          <button onClick={openSurveyExtend}
-                            className="md3-btn md3-btn--filled">
-                            📅 تمديد المدة
                           </button>
                         </div>
                       </div>
@@ -2393,25 +2356,6 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
             </div>
           </div>
         )}
-      </Modal>
-
-      {/* ===================== SURVEY WINDOW MODAL ===================== */}
-      <Modal open={surveyExtendOpen} onClose={() => setSurveyExtendOpen(false)} title="تمديد مدة الاستبيان">
-        <div className="space-y-3">
-          <p className="text-sm" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-            اختر التاريخ الذي يُغلق فيه الاستبيان. الطلاب الذين لم يجيبوا يستطيعون الإجابة حتى نهاية ذلك اليوم.
-          </p>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>تاريخ الإغلاق</label>
-            <input type="date" value={surveyExtendDate}
-              onChange={e => setSurveyExtendDate(e.target.value)}
-              className="md3-field" />
-          </div>
-          <button onClick={saveSurveyExtend} disabled={surveyExtendSaving || !surveyExtendDate}
-            className="md3-btn md3-btn--filled w-full">
-            {surveyExtendSaving ? 'جاري الحفظ...' : 'حفظ التاريخ'}
-          </button>
-        </div>
       </Modal>
 
       {/* تفاصيل رد استبيان طالب (المرحلة 4) */}

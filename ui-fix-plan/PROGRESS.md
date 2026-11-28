@@ -21,6 +21,7 @@
 أضف سطراً عند التوقف أو الانتهاء (الأحدث فوق):
 `التاريخ والوقت — الوكيل — المهمة — ما تم — ما بقي / ملاحظات`
 
+- 2026-11-28 22:25 — Gemini — Cleanup Phase 4b — إلغاء تبويب الشهادات من الإعدادات ونقل `directorName` للعلامة التجارية، جعل «جميع الشهادات» التبويب الافتراضي، وفتح الاستبيان دائماً بدون مدة إغلاق (`surveyService.ts`, `settings`, `courses/[id]`, `user-ui`, `api-contract.md`) — typecheck ✅ lint ✅
 - 2026-11-28 22:16 — Gemini — Cleanup Phases 1-5 — إزالة الملفات والمجلدات الميتة (`course-detail/`, `glare-card.tsx`, `gemini.ts`, `aiKeys`, `bluetooth` label, `next/image` في download)، توحيد فورم الكورس (`CourseForm`) وتبويب المعلومات و`POST /api/courses`، مزامنة مسار الدفع الكاش وإزالة `sender_phone` وبقايا التحويل الرقمي من الإعدادات والطلبات، مزامنة إعدادات الشهادات، وتوحيد ألوان الحالات بـ M3 — typecheck ✅ lint ✅ — بقي في `cleanup-plan.md` المرحلة 6 الاختيارية بانتظار قرار المالك
 - 2026-11-27 23:08 — Gemini — F1 — typecheck ✅، diff النطاق نظيف (admin-ui+backend فقط)، api-contract.md محدّث — كل المهام [x]
 - 2026-11-27 23:07 — Gemini — C1 — grids responsive (sm:grid-cols-2)، flex-wrap header buttons، md3-table للاستبيان، align/nowrap لأعمدة المجموعات، modal scroll بدون max-h conflicting — typecheck ✅

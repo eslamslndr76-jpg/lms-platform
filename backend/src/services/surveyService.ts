@@ -211,21 +211,6 @@ async function loadContext(userId: number, groupId: number): Promise<SurveyConte
   };
 }
 
-/**
- * A group is completed but might predate the survey window (or the window was
- * never set). Give it the configured open window lazily so the student is not
- * locked out and the admin sees a real closing date.
- */
-async function ensureWindow(ctx: SurveyContext, settings: SurveySettings): Promise<Date | null> {
-  if (!ctx.completed_at) return null;
-  const existing = parseDbDate(ctx.survey_closes_at);
-  if (existing) return existing;
-  const completed = parseDbDate(ctx.completed_at) || new Date();
-  const closes = addDays(completed, settings.openDays);
-  await sql('UPDATE groups SET survey_closes_at=? WHERE id=?', closes.toISOString(), ctx.group_id);
-  return closes;
-}
-
 function buildSections(courseMode: string) {
   return [
     { ...LECTURER_SECTION, items: LECTURER_ITEMS },
@@ -287,36 +272,28 @@ function serializeResponse(row: any | null) {
 export async function getMySurvey(userId: number, groupId: number): Promise<any> {
   const ctx = await loadContext(userId, groupId);
   const settings = await getSurveySettings();
-  const closesAt = await ensureWindow(ctx, settings);
-  const now = new Date();
   const response = await getResponseRow(groupId, userId);
 
-  const completed = !!ctx.completed_at || ctx.group_id > 0 && (await sql(
+  const completed = !!ctx.completed_at || (ctx.group_id > 0 && (await sql(
     "SELECT 1 FROM groups WHERE id=? AND status='completed'", ctx.group_id,
-  )).rows.length > 0;
+  )).rows.length > 0);
 
   const isSubmitted = response?.status === 'submitted';
-  const isClosed = !!closesAt && closesAt.getTime() < now.getTime();
-  const available = completed && !isClosed && !isSubmitted;
+  const available = completed && !isSubmitted;
 
   let status: 'not_open' | 'closed' | 'submitted' | 'draft' | 'pending';
   if (!completed) status = 'not_open';
   else if (isSubmitted) status = 'submitted';
-  else if (isClosed) status = 'closed';
   else if (response) status = 'draft';
   else status = 'pending';
-
-  const daysLeft = closesAt
-    ? Math.max(0, Math.ceil((closesAt.getTime() - now.getTime()) / DAY_MS))
-    : 0;
 
   return {
     available,
     status,
     can_edit: available,
-    is_closed: isClosed,
-    closes_at: closesAt ? closesAt.toISOString() : null,
-    days_left: daysLeft,
+    is_closed: false,
+    closes_at: null,
+    days_left: 0,
     group: {
       id: ctx.group_id,
       name: ctx.group_name,
@@ -348,13 +325,7 @@ export async function saveSurveyDraft(
   payload: { answers?: any; is_anonymous?: boolean; current_step?: number },
 ): Promise<any> {
   const ctx = await loadContext(userId, groupId);
-  const settings = await getSurveySettings();
-  const closesAt = await ensureWindow(ctx, settings);
-  const now = new Date();
   if (!ctx.completed_at) throw { status: 400, message: 'الاستبيان يُفتح بعد إنهاء المجموعة' };
-  if (closesAt && closesAt.getTime() < now.getTime()) {
-    throw { status: 400, message: 'انتهت مدة الاستبيان وأُغلق تلقائياً' };
-  }
 
   const existing = await getResponseRow(groupId, userId);
   if (existing?.status === 'submitted') {
@@ -390,13 +361,7 @@ export async function submitSurvey(
   payload: { answers?: any; is_anonymous?: boolean },
 ): Promise<any> {
   const ctx = await loadContext(userId, groupId);
-  const settings = await getSurveySettings();
-  const closesAt = await ensureWindow(ctx, settings);
-  const now = new Date();
   if (!ctx.completed_at) throw { status: 400, message: 'الاستبيان يُفتح بعد إنهاء المجموعة' };
-  if (closesAt && closesAt.getTime() < now.getTime()) {
-    throw { status: 400, message: 'انتهت مدة الاستبيان وأُغلق تلقائياً' };
-  }
 
   const existing = await getResponseRow(groupId, userId);
   if (existing?.status === 'submitted') {
@@ -454,7 +419,6 @@ export async function submitSurvey(
  * state. Used by the dashboard "قيّم دورتك" card.
  */
 export async function getPendingSurveys(userId: number): Promise<any[]> {
-  const settings = await getSurveySettings();
   const result = await sql(
     `SELECT g.id, g.name, g.completed_at, g.survey_closes_at,
             c.title_ar as course_title, c.course_mode,
@@ -469,24 +433,17 @@ export async function getPendingSurveys(userId: number): Promise<any[]> {
     userId,
   );
 
-  const now = new Date();
   return result.rows.map((raw: any) => {
-    let closesAt = parseDbDate(raw.survey_closes_at);
-    if (!closesAt) {
-      const completed = parseDbDate(raw.completed_at) || now;
-      closesAt = addDays(completed, settings.openDays);
-    }
-    const isClosed = closesAt.getTime() < now.getTime();
     const submitted = raw.response_status === 'submitted';
-    const status = submitted ? 'submitted' : isClosed ? 'closed' : raw.response_status === 'draft' ? 'draft' : 'pending';
+    const status = submitted ? 'submitted' : raw.response_status === 'draft' ? 'draft' : 'pending';
     return {
       group_id: Number(raw.id),
       group_name: raw.name,
       course_title: raw.course_title,
       course_mode: raw.course_mode,
       completed_at: raw.completed_at,
-      closes_at: closesAt.toISOString(),
-      days_left: Math.max(0, Math.ceil((closesAt.getTime() - now.getTime()) / DAY_MS)),
+      closes_at: null,
+      days_left: 0,
       status,
       answered_at: raw.submitted_at || null,
       updated_at: raw.response_updated_at || null,
@@ -666,11 +623,6 @@ export async function sendSurveyReminder(
     throw { status: 400, message: 'الاستبيان يُفتح بعد إنهاء المجموعة' };
   }
 
-  const closesAt = parseDbDate(group.survey_closes_at);
-  if (closesAt && closesAt.getTime() < Date.now()) {
-    throw { status: 400, message: 'انتهت مدة الاستبيان — مدّد المدة أولاً قبل التذكير' };
-  }
-
   const recipients = await getPendingRecipients(groupId);
   if (recipients.length === 0) return { sent: 0, pending: 0 };
 
@@ -707,9 +659,9 @@ export async function sendSurveyReminder(
 export async function runSurveyReminderSweep(): Promise<{ reminder1: number; reminder2: number }> {
   const settings = await getSurveySettings();
   const result = await sql(
-    `SELECT id, completed_at, survey_closes_at, survey_reminder1_at, survey_reminder2_at
+    `SELECT id, completed_at, survey_reminder1_at, survey_reminder2_at
      FROM groups
-     WHERE status='completed' AND completed_at IS NOT NULL AND survey_closes_at IS NOT NULL`,
+     WHERE status='completed' AND completed_at IS NOT NULL`,
   );
 
   let reminder1 = 0;
@@ -719,9 +671,7 @@ export async function runSurveyReminderSweep(): Promise<{ reminder1: number; rem
   for (const raw of result.rows as any[]) {
     const groupId = Number(raw.id);
     const completedAt = parseDbDate(raw.completed_at);
-    const closesAt = parseDbDate(raw.survey_closes_at);
-    if (!completedAt || !closesAt) continue;
-    if (closesAt.getTime() < now) continue;
+    if (!completedAt) continue;
 
     const due1 = addDays(completedAt, settings.reminder1Days).getTime();
     const due2 = addDays(completedAt, settings.reminder2Days).getTime();
@@ -752,15 +702,13 @@ export async function runSurveyReminderSweep(): Promise<{ reminder1: number; rem
   return { reminder1, reminder2 };
 }
 
-/** Called when a group is officially completed: opens the survey window. */
-export async function openSurveyWindow(groupId: number): Promise<{ closes_at: string }> {
-  const settings = await getSurveySettings();
-  const closes = addDays(new Date(), settings.openDays);
+/** Called when a group is officially completed: opens the survey with no closing date. */
+export async function openSurveyWindow(groupId: number): Promise<{ closes_at: null }> {
   await sql(
-    'UPDATE groups SET survey_closes_at=?, survey_reminder1_at=NULL, survey_reminder2_at=NULL WHERE id=?',
-    closes.toISOString(), groupId,
+    'UPDATE groups SET survey_closes_at=NULL, survey_reminder1_at=NULL, survey_reminder2_at=NULL WHERE id=?',
+    groupId,
   );
-  return { closes_at: closes.toISOString() };
+  return { closes_at: null };
 }
 
 /** Called when a group is reopened: the survey closes with it. */

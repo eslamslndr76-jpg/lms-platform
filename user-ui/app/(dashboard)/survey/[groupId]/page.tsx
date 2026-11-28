@@ -312,7 +312,7 @@ export default function SurveyPage() {
         </p>
         <p className="text-xs mt-2 flex items-center gap-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
           <span className="material-symbols-outlined text-[14px]">schedule</span>
-          يستغرق نحو دقيقتين · يتبقى {survey.days_left} يوماً للإجابة
+          يستغرق نحو دقيقتين
         </p>
       </div>
 

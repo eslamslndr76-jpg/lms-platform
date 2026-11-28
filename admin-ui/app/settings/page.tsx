@@ -6,7 +6,7 @@ import Modal from '../../components/Modal';
 import ErrorBoundary from '../../components/ErrorBoundary';
 import { compressAndEncode } from '../../lib/imageUtils';
 
-type SettingsTab = 'branding' | 'categories' | 'places' | 'ai' | 'autogroup' | 'notification' | 'certificates' | 'survey' | 'announcement' | 'reports' | 'payments' | 'appversion';
+type SettingsTab = 'branding' | 'categories' | 'places' | 'ai' | 'autogroup' | 'notification' | 'survey' | 'announcement' | 'reports' | 'payments' | 'appversion';
 
 // Material 3 section navigation: tab strip on desktop, dropdown on mobile.
 const TABS: { key: SettingsTab; label: string; icon: string }[] = [
@@ -17,7 +17,6 @@ const TABS: { key: SettingsTab; label: string; icon: string }[] = [
   { key: 'ai', label: 'الذكاء الاصطناعي', icon: 'smart_toy' },
   { key: 'autogroup', label: 'التجميع التلقائي', icon: 'groups' },
   { key: 'notification', label: 'الإشعارات', icon: 'notifications' },
-  { key: 'certificates', label: 'الشهادات', icon: 'workspace_premium' },
   { key: 'survey', label: 'الاستبيان', icon: 'star' },
   { key: 'announcement', label: 'الإعلانات', icon: 'campaign' },
   { key: 'reports', label: 'التقارير', icon: 'description' },
@@ -63,17 +62,11 @@ export default function SettingsPage() {
   const [notifTesting, setNotifTesting] = useState('');
   const [notifTestEmail, setNotifTestEmail] = useState('');
 
-  // Certificate Settings
-  const [certSettings, setCertSettings] = useState({
-    autoIssue: true,
-    requireAttendance: true,
-    minAttendancePercent: 80,
-    directorName: '',
-  });
-  const [certSaving, setCertSaving] = useState(false);
+  // Unit manager name used for the official certificate signature
+  const [directorName, setDirectorName] = useState('');
 
-  // Survey Settings (edit-plan.md §4.4)
-  const [surveySettings, setSurveySettings] = useState({ openDays: 30, reminder1Days: 2, reminder2Days: 5 });
+  // Survey Settings (always open; only reminder offsets remain configurable)
+  const [surveySettings, setSurveySettings] = useState({ reminder1Days: 2, reminder2Days: 5 });
   const [surveySaving, setSurveySaving] = useState(false);
   const [surveyLoading, setSurveyLoading] = useState(false);
 
@@ -141,6 +134,10 @@ export default function SettingsPage() {
         setError('فشل تحميل الإعدادات الأساسية');
       }
       try {
+        const certCfg = await api('/api/settings/certificate');
+        if (certCfg && typeof certCfg.directorName === 'string') setDirectorName(certCfg.directorName);
+      } catch { /* optional */ }
+      try {
         const aiCfg = await api('/api/ai-settings');
         if (aiCfg && Array.isArray(aiCfg.providers)) setProviders(aiCfg.providers);
       } catch {
@@ -171,7 +168,10 @@ export default function SettingsPage() {
   const saveBranding = async () => {
     setSaving(true);
     try {
-      await api('/api/settings/branding', { method: 'PUT', body: JSON.stringify(branding) });
+      await Promise.all([
+        api('/api/settings/branding', { method: 'PUT', body: JSON.stringify(branding) }),
+        api('/api/settings/certificate', { method: 'PUT', body: JSON.stringify({ directorName }) }),
+      ]);
       setMsg('تم حفظ الإعدادات');
     } catch {
       setMsg('فشل حفظ الإعدادات');
@@ -365,35 +365,7 @@ export default function SettingsPage() {
     setTimeout(() => setMsg(''), 5000);
   };
 
-  // ─── Certificate Settings Functions ────────────
-  const loadCertificateSettings = async () => {
-    try {
-      const data = await api('/api/settings/certificate');
-      if (data && typeof data === 'object') {
-        setCertSettings(prev => ({ ...prev, ...data }));
-      }
-    } catch {
-      // ignore
-    }
-  };
-
-  useEffect(() => {
-    if (tab === 'certificates') loadCertificateSettings();
-  }, [tab]);
-
-  const saveCertificateSettings = async () => {
-    setCertSaving(true);
-    try {
-      await api('/api/settings/certificate', { method: 'PUT', body: JSON.stringify(certSettings) });
-      setMsg('تم حفظ إعدادات الشهادة');
-    } catch {
-      setMsg('فشل حفظ إعدادات الشهادة');
-    }
-    setCertSaving(false);
-    setTimeout(() => setMsg(''), 3000);
-  };
-
-  // ── Survey settings (edit-plan.md §4.4) ──────────────────────
+  // ── Survey settings (always open; only reminder offsets remain) ─
   const loadSurveySettings = async () => {
     setSurveyLoading(true);
     try {
@@ -956,6 +928,13 @@ export default function SettingsPage() {
               onChange={v => setBranding(prev => ({ ...prev, favicon: v }))} />
           </div>
           <div>
+            <label className="block text-sm mb-1 text-on-surface-variant">اسم مدير الوحدة (لتوقيع الشهادة الرسمي)</label>
+            <input value={directorName}
+              onChange={e => setDirectorName(e.target.value)}
+              placeholder="دكتور شيماء محمد محمد عبد الدايم"
+              className="md3-field" />
+          </div>
+          <div>
             <label className="block text-sm mb-1 text-on-surface-variant">نص التذييل التلقائي (للرسائل)</label>
             <textarea value={branding.messageFooter}
               onChange={e => setBranding({ ...branding, messageFooter: e.target.value })}
@@ -1375,113 +1354,6 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Certificate Settings */}
-      {tab === 'certificates' && (
-        <div className="space-y-4">
-          {/* Auto-Issue Settings */}
-          <div className="md3-card md3-card--outlined p-5 space-y-4">
-            <div>
-              <h2 className="text-base font-semibold text-on-surface">🎓 إعدادات الإصدار التلقائي</h2>
-              <p className="text-sm mt-1 text-on-surface-variant">تحكم في شروط إصدار الشهادات التلقائية عند اكتمال المجموعة.</p>
-            </div>
-
-            <div className="space-y-4">
-              {/* Auto Issue Toggle */}
-              <div className="flex items-center justify-between p-4 rounded-md3-md bg-surface-container-low">
-                <div>
-                  <p className="font-medium text-sm text-on-surface">الإصدار التلقائي</p>
-                  <p className="text-xs text-on-surface-variant">إصدار شهادة تلقائياً عند اكتمال جميع المحاضرات في المجموعة</p>
-                </div>
-                <button onClick={() => setCertSettings(p => ({ ...p, autoIssue: !p.autoIssue }))}
-                  type="button" role="switch" aria-checked={certSettings.autoIssue} aria-label="الإصدار التلقائي"
-                  className="inline-flex items-center justify-center min-h-[40px] min-w-[56px] shrink-0">
-                  <span className={`relative inline-block w-12 h-6 rounded-full transition-colors ${certSettings.autoIssue ? 'bg-primary' : 'bg-outline-variant'}`}>
-                    <span
-                      className="absolute top-0.5 w-5 h-5 bg-surface-container-lowest rounded-full shadow transition-all"
-                      style={{ insetInlineStart: certSettings.autoIssue ? '26px' : '2px' }}
-                    />
-                  </span>
-                </button>
-              </div>
-
-              {/* Require Attendance Toggle */}
-              <div className="flex items-center justify-between p-4 rounded-md3-md bg-surface-container-low">
-                <div>
-                  <p className="font-medium text-sm text-on-surface">الحضور الشخصي مطلوب</p>
-                  <p className="text-xs text-on-surface-variant">اشتراط حضور الطالب شخصياً (بالـ QR) للحصول على الشهادة</p>
-                </div>
-                <button onClick={() => setCertSettings(p => ({ ...p, requireAttendance: !p.requireAttendance }))}
-                  type="button" role="switch" aria-checked={certSettings.requireAttendance} aria-label="الحضور الشخصي مطلوب"
-                  className="inline-flex items-center justify-center min-h-[40px] min-w-[56px] shrink-0">
-                  <span className={`relative inline-block w-12 h-6 rounded-full transition-colors ${certSettings.requireAttendance ? 'bg-primary' : 'bg-outline-variant'}`}>
-                    <span
-                      className="absolute top-0.5 w-5 h-5 bg-surface-container-lowest rounded-full shadow transition-all"
-                      style={{ insetInlineStart: certSettings.requireAttendance ? '26px' : '2px' }}
-                    />
-                  </span>
-                </button>
-              </div>
-
-              {/* Min Attendance Percentage */}
-              {certSettings.requireAttendance && (
-                <div className="p-4 rounded-md3-md bg-surface-container-low">
-                  <label className="block text-sm font-medium mb-2 text-on-surface">
-                    الحد الأدنى لنسبة الحضور الشخصي
-                  </label>
-                  <div className="flex items-center gap-3">
-                    <input type="range" min="0" max="100" step="5"
-                      value={certSettings.minAttendancePercent}
-                      onChange={e => setCertSettings(p => ({ ...p, minAttendancePercent: Number(e.target.value) }))}
-                      className="flex-1 h-2 rounded-full appearance-none cursor-pointer"
-                      style={{ backgroundColor: 'var(--md-sys-color-outline-variant)', accentColor: 'var(--md-sys-color-primary)' }} />
-                    <span className="text-lg font-bold min-w-[50px] text-center text-primary">
-                      {certSettings.minAttendancePercent}%
-                    </span>
-                  </div>
-                  <p className="text-xs mt-1 text-on-surface-variant">
-                    الطالب لازم يكون حضر على الأقل {certSettings.minAttendancePercent}% من المحاضرات شخصياً
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Certificate Design Settings */}
-          <div className="md3-card md3-card--outlined p-5 space-y-4">
-            <div>
-              <h2 className="text-base font-semibold text-on-surface">🎓 توقيع الشهادة الرسمي</h2>
-              <p className="text-sm mt-1 text-on-surface-variant">اسم مدير وحدة التدريب والتطوير الذي يظهر في توقيع الشهادة المعتمدة.</p>
-            </div>
-
-            <div>
-              <label className="block text-sm mb-1 text-on-surface-variant">اسم المدير (للتوقيع)</label>
-              <input value={certSettings.directorName}
-                onChange={e => setCertSettings(p => ({ ...p, directorName: e.target.value }))}
-                placeholder="دكتور شيماء محمد محمد عبد الدايم"
-                className="md3-field" />
-            </div>
-
-            <button onClick={saveCertificateSettings} disabled={certSaving}
-              className="md3-btn md3-btn--filled">
-              {certSaving ? 'جاري الحفظ...' : '💾 حفظ الإعدادات'}
-            </button>
-          </div>
-
-          {/* Info Box */}
-          <div className="md3-card md3-card--outlined p-4">
-            <div className="p-4 rounded-md3-md text-sm bg-surface-container-low text-on-surface-variant">
-              <p><strong>📋 ملاحظات مهمة:</strong></p>
-              <ul className="mt-2 space-y-1 list-disc list-inside">
-                <li>تصدر الشهادة تلقائياً عند إنهاء المجموعة (حسب إعدادات الحضور أعلاه)، أو مباشرة بعد تسليم الطالب للاستبيان إذا كان طلبه مدفوعاً.</li>
-                <li>الإصدار اليدوي من صفحة «الشهادات» يعمل في أي وقت بدون شروط حضور أو إكمال.</li>
-                <li>الإشعارات تُرسل تلقائياً عند إصدار الشهادة (داخل المنصة + بريد + تيليجرام).</li>
-                <li>يستطيع الطالب عرض الشهادة أو تحميلها كـ PDF من صفحة «حسابي» أو صفحة التحقق.</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Survey Settings */}
       {tab === 'survey' && (
         <div className="space-y-4">
@@ -1489,7 +1361,7 @@ export default function SettingsPage() {
             <div>
               <h2 className="text-base font-semibold text-on-surface">⭐ إعدادات استبيان الطالب</h2>
               <p className="text-sm mt-1 text-on-surface-variant">
-                يُفتح الاستبيان تلقائياً بعد إنهاء المجموعة، ويُرسل تذكيران فقط للطلاب الذين لم يجيبوا.
+                يُفتح الاستبيان تلقائياً بعد إنهاء المجموعة ويبقى مفتوحاً بدون حد زمني، ويُرسل تذكيران فقط للطلاب الذين لم يجيبوا.
               </p>
             </div>
 
@@ -1498,14 +1370,7 @@ export default function SettingsPage() {
                 <div className="animate-spin h-6 w-6 border-4 rounded-full" style={{ borderColor: 'var(--primary)', borderTopColor: 'transparent' }} />
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-sm mb-1 text-on-surface-variant">مدة فتح الاستبيان (أيام)</label>
-                  <input type="number" min={1} max={365} value={surveySettings.openDays}
-                    onChange={e => setSurveySettings(p => ({ ...p, openDays: Number(e.target.value) }))}
-                    className="md3-field" />
-                  <p className="text-xs mt-1 text-on-surface-variant">يُغلق تلقائياً بعدها — يمكن للأدمن تمديدها لكل مجموعة.</p>
-                </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm mb-1 text-on-surface-variant">التذكير الأول بعد (أيام)</label>
                   <input type="number" min={0} max={60} value={surveySettings.reminder1Days}
@@ -1533,9 +1398,9 @@ export default function SettingsPage() {
             <div className="p-4 rounded-md3-md text-sm space-y-1 bg-surface-container-low text-on-surface-variant">
               <p><strong>📋 كيف يعمل الاستبيان؟</strong></p>
               <ul className="mt-2 space-y-1 list-disc list-inside">
-                <li>يُفتح بعد إنهاء المجموعة، ويُرسل إشعار فوري «قيّم دورتك» لكل الطلاب.</li>
+                <li>يُفتح بعد إنهاء المجموعة ويبقى مفتوحاً دائماً، ويُرسل إشعار فوري «قيّم دورتك» لكل الطلاب.</li>
                 <li>إجابة واحدة لكل طالب ولا يمكن تعديلها بعد الإرسال، والحفظ التلقائي أثناء الملء.</li>
-                <li>المشاركة اختيارية ولا تؤثر على الشهادة.</li>
+                <li>تُصدَر الشهادة تلقائياً بعد إرسال الاستبيان إذا كان للطالب طلب مدفوع.</li>
                 <li>بند «مكان البرنامج» يظهر في المجموعات الأوفلاين فقط.</li>
                 <li>مفتاح «إظهار اسمي وبياناتي للإدارة» مفعّل افتراضياً ويستطيع الطالب إطفاءه.</li>
                 <li>المحاضر لا يرى أسماء الطلاب ولا نتائج الاستبيان في كل الأحوال.</li>

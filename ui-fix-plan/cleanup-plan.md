@@ -75,15 +75,16 @@
 
 ---
 
-## المرحلة 4 — مزامنة إعدادات الشهادات مع القالب والسياسة الفعلية
+## المرحلة 4 — مزامنة إعدادات الشهادات والاستبيان مع السياسة الفعلية
 
 **المشكلة:**
-- قالب الشهادة الرسمي (`certificates.ts` + `docs/certificate-design/`) لا يقرأ سوى `directorName` من إعدادات الشهادة، بينما 4 حقول في الواجهة (`certificateTitle`, `certificateTitleEn`, `directorTitle`, `footerText`) لم تعد تُستخدم في إصدار الشهادات على الويب.
-- نص التعليمات في صفحة الإعدادات كان يذكر فقط الإتمام اليدوي للمحاضرات ولا يذكر الإصدار التلقائي بعد الاستبيان.
+- قالب الشهادة الرسمي (`certificates.ts` + `docs/certificate-design/`) لا يقرأ سوى `directorName` من إعدادات الشهادة، بينما 4 حقول في الواجهة (`certificateTitle`, `certificateTitleEn`, `directorTitle`, `footerText`) لم تعد تُستخدم، وإعدادات الحضور/الإصدار التلقائي في الإعدادات متناقضة مع الإصدار التلقائي بعد الاستبيان.
+- مدة إغلاق الاستبيان (`openDays`, `survey_closes_at`, زر تمديد المدة) لم تعد مطلوبة؛ يُترك الاستبيان مفتوحاً دائماً بعد إنهاء المجموعة.
 
 **الإجراء:**
-1. **`admin-ui/app/settings/page.tsx` (تبويب الشهادات)**: إزالة الحقول الأربعة غير المستخدمة والإبقاء على: `autoIssue`، `requireAttendance`، `minAttendancePercent`، و`directorName` (توقيع مدير الوحدة)، وتحديث صندوق الملاحظات ليطابق السياسة الفعلية.
-2. **`backend/src/routes/settings.ts`**: الإبقاء على `DEFAULT_CERT_SETTINGS` متوافقاً عند القراءة/الحفظ لأي عميل قديم.
+1. **`admin-ui/app/settings/page.tsx`**: إزالة تبويب «الشهادات» من الإعدادات ونقل حقل `directorName` (اسم مدير الوحدة للتوقيع) إلى تبويب «العلامة التجارية» مع حفظه في `/api/settings/certificate`، وإزالة حقل `openDays` من تبويب «الاستبيان».
+2. **`admin-ui/app/certificates/page.tsx`**: جعل تبويب «جميع الشهادات» (السحب/الاستعادة/التصدير/البحث) هو التبويب الافتراضي، وتبويب «إصدار يدوي» ثانوياً.
+3. **`backend/src/services/surveyService.ts` + `admin-ui/app/courses/[id]/page.tsx` + `user-ui` (`dashboard` و`survey/[groupId]`)**: إبقاء الاستبيان مفتوحاً دائماً بعد إنهاء المجموعة (`is_closed: false`, `closes_at: null`, `days_left: 0`) مع بقاء التذكيرات وإزالة زر/نافذة تمديد المدة وعدّاد الأيام المتبقية.
 
 ---
 

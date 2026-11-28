@@ -33,7 +33,7 @@ type SortDir = 'asc' | 'desc';
 type FilterStatus = 'all' | 'active' | 'revoked';
 
 export default function CertificatesPage() {
-  const [tab, setTab] = useState<'issue' | 'all'>('issue');
+  const [tab, setTab] = useState<'issue' | 'all'>('all');
   const [students, setStudents] = useState<Student[]>([]);
   const [certs, setCerts] = useState<Certificate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -242,13 +242,13 @@ export default function CertificatesPage() {
 
       {/* Tabs */}
       <div className="md3-tabs">
-        <button role="tab" aria-selected={tab === 'issue'} onClick={() => setTab('issue')}
-          className={`md3-tab ${tab === 'issue' ? 'md3-tab--active' : ''}`}>
-          📋 إصدار شهادات ({students.length})
-        </button>
         <button role="tab" aria-selected={tab === 'all'} onClick={() => setTab('all')}
           className={`md3-tab ${tab === 'all' ? 'md3-tab--active' : ''}`}>
           🎓 جميع الشهادات ({certs.length})
+        </button>
+        <button role="tab" aria-selected={tab === 'issue'} onClick={() => setTab('issue')}
+          className={`md3-tab ${tab === 'issue' ? 'md3-tab--active' : ''}`}>
+          📋 إصدار يدوي ({students.length})
         </button>
         <div className="ms-auto self-center pb-1">
           <ExportButton

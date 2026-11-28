@@ -153,7 +153,7 @@ export default function DashboardPage() {
                       </p>
                       <p className="text-[11px] mt-1 flex items-center gap-1 flex-wrap" style={{ color: 'var(--md-sys-color-on-primary-container)', opacity: 0.85 }}>
                         <span className="material-symbols-outlined text-[13px]">schedule</span>
-                        نحو دقيقتين · يتبقى {s.days_left} يوماً
+                        نحو دقيقتين
                         {s.status === 'draft' && <span className="font-bold">· مسودة محفوظة</span>}
                       </p>
                     </div>
