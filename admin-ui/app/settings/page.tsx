@@ -68,11 +68,7 @@ export default function SettingsPage() {
     autoIssue: true,
     requireAttendance: true,
     minAttendancePercent: 80,
-    certificateTitle: 'شهادة إتمام',
-    certificateTitleEn: 'Certificate of Completion',
     directorName: '',
-    directorTitle: 'مدير وحدة التدريب و التطوير',
-    footerText: 'هذه الشهادة صادرة من وحدة التدريب و التطوير بالتعاون مع المعهد العالي للعلوم الإدارية بالقطامية (HIMS)',
   });
   const [certSaving, setCertSaving] = useState(false);
 
@@ -109,7 +105,7 @@ export default function SettingsPage() {
   const [paymentId, setPaymentId] = useState<number | null>(null);
   const [paymentSaving, setPaymentSaving] = useState(false);
   const [paymentForm, setPaymentForm] = useState({
-    key: '', label: '', kind: 'digital', account_number: '', account_name: '',
+    key: '', label: '', kind: 'cash', account_number: '', account_name: '',
     instructions: '', is_active: 1, sort_order: 0,
   });
 
@@ -774,7 +770,7 @@ export default function SettingsPage() {
   const openAddPayment = () => {
     setPaymentId(null);
     setPaymentForm({
-      key: '', label: '', kind: 'digital', account_number: '', account_name: '',
+      key: '', label: '', kind: 'cash', account_number: '', account_name: '',
       instructions: '', is_active: 1, sort_order: paymentMethods.length + 1,
     });
     setPaymentModal(true);
@@ -785,7 +781,7 @@ export default function SettingsPage() {
     setPaymentForm({
       key: method.key || '',
       label: method.label || '',
-      kind: method.kind || 'digital',
+      kind: method.kind || 'cash',
       account_number: method.account_number || '',
       account_name: method.account_name || '',
       instructions: method.instructions || '',
@@ -871,16 +867,6 @@ export default function SettingsPage() {
       setMsg(err.message || 'فشل تغيير الترتيب');
       setTimeout(() => setMsg(''), 4000);
     }
-  };
-
-  const copyAccountNumber = async (value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setMsg('تم نسخ الرقم');
-    } catch {
-      setMsg('تعذر النسخ، انسخ الرقم يدوياً');
-    }
-    setTimeout(() => setMsg(''), 3000);
   };
 
   if (loading) return <div className="flex items-center justify-center h-64" role="status" aria-label="جاري التحميل"><div className="animate-spin h-8 w-8 border-4 rounded-full" style={{ borderColor: 'var(--md-sys-color-primary)', borderTopColor: 'transparent' }} /></div>;
@@ -1074,7 +1060,7 @@ export default function SettingsPage() {
             <div>
               <h2 className="text-base font-semibold text-on-surface">💳 طرق الدفع</h2>
               <p className="text-sm mt-1 text-on-surface-variant">
-                الطرق التي يراها الطالب عند الدفع مع رقم التحويل والتعليمات. الطريقة الرقمية بلا رقم لا تظهر للطلاب.
+                طريقة الدفع المعتمدة هي الدفع النقدي في خزنة المعهد — تظهر تعليماتها للطالب عند تأكيد الحجز.
               </p>
             </div>
             <div className="flex gap-2">
@@ -1104,15 +1090,13 @@ export default function SettingsPage() {
                       <p className="font-medium truncate text-on-surface">
                         {method.label}
                         <span className="text-xs mx-2 px-2 py-0.5 rounded-lg bg-surface-container-highest text-on-surface-variant">
-                          {method.kind === 'cash' ? 'كاش' : 'تحويل'} · {method.key}
+                          {method.kind === 'cash' ? 'كاش في الخزنة' : 'تحويل رقمي (قديم)'} · {method.key}
                         </span>
                       </p>
                       <p className="text-xs mt-0.5 text-on-surface-variant">
-                        {method.account_number
-                          ? `رقم التحويل: ${method.account_number}${method.account_name ? ` — ${method.account_name}` : ''}`
-                          : method.kind === 'cash'
-                            ? 'الدفع في خزنة المعهد — لا يحتاج رقم تحويل'
-                            : '⚠️ بلا رقم تحويل — لا تظهر للطلاب حتى يُضاف الرقم'}
+                        {method.kind === 'cash'
+                          ? 'الدفع في خزنة المعهد'
+                          : 'طريقة تحويل قديمة (مخفية عن الطلاب وتبقى للسجلات فقط)'}
                         {method.orders_count > 0 ? ` • مستخدمة في ${method.orders_count} طلب` : ''}
                       </p>
                     </div>
@@ -1134,15 +1118,6 @@ export default function SettingsPage() {
                     <button onClick={() => deletePayment(method)} className="md3-btn md3-btn--text text-error">حذف</button>
                   </div>
                 </div>
-                {method.account_number && (
-                  <div className="flex items-center gap-2">
-                    <code dir="ltr" className="text-xs px-2 py-1 rounded-md3-sm bg-surface-container-highest text-on-surface tabular-nums">
-                      {method.account_number}
-                    </code>
-                    <button onClick={() => copyAccountNumber(method.account_number)}
-                      className="md3-btn md3-btn--text text-xs">نسخ</button>
-                  </div>
-                )}
                 {method.instructions && (
                   <p className="text-xs whitespace-pre-line text-on-surface-variant">{method.instructions}</p>
                 )}
@@ -1158,13 +1133,13 @@ export default function SettingsPage() {
             <div className="space-y-3">
               <div>
                 <label className="block text-sm mb-1 text-on-surface-variant">الاسم المعروض *</label>
-                <input placeholder="مثال: محفظة إلكترونية" value={paymentForm.label}
+                <input placeholder="مثال: الدفع في خزنة المعهد" value={paymentForm.label}
                   onChange={e => setPaymentForm({ ...paymentForm, label: e.target.value })}
                   className="md3-field" />
               </div>
               <div>
                 <label className="block text-sm mb-1 text-on-surface-variant">المفتاح (إنجليزي) *</label>
-                <input dir="ltr" placeholder="wallet" value={paymentForm.key}
+                <input dir="ltr" placeholder="cash" value={paymentForm.key}
                   onChange={e => setPaymentForm({ ...paymentForm, key: e.target.value.toLowerCase() })}
                   disabled={paymentId !== null && Number(paymentMethods.find((m: any) => m.id === paymentId)?.orders_count) > 0}
                   className="md3-field" />
@@ -1172,32 +1147,14 @@ export default function SettingsPage() {
                   يُخزَّن في الطلبات، ولا يُغيَّر بعد استخدامه في أي طلب.
                 </p>
               </div>
-              <div>
-                <label className="block text-sm mb-1 text-on-surface-variant">النوع</label>
-                <select value={paymentForm.kind} onChange={e => setPaymentForm({ ...paymentForm, kind: e.target.value })}
-                  className="md3-field">
-                  <option value="digital">تحويل رقمي (يحتاج إيصال)</option>
-                  <option value="cash">كاش في الخزنة</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm mb-1 text-on-surface-variant">رقم التحويل / الحساب</label>
-                <input dir="ltr" placeholder="010xxxxxxxx" value={paymentForm.account_number}
-                  onChange={e => setPaymentForm({ ...paymentForm, account_number: e.target.value })}
-                  className="md3-field" />
-                <p className="text-xs mt-1 text-on-surface-variant">
-                  الطريقة الرقمية بلا رقم لا تظهر للطلاب حتى تضيفه.
-                </p>
-              </div>
-              <div>
-                <label className="block text-sm mb-1 text-on-surface-variant">اسم الحساب (اختياري)</label>
-                <input placeholder="مثال: وحدة التدريب والتطوير" value={paymentForm.account_name}
-                  onChange={e => setPaymentForm({ ...paymentForm, account_name: e.target.value })}
-                  className="md3-field" />
-              </div>
+              {paymentForm.kind === 'digital' && (
+                <div className="p-3 rounded-md3-sm text-xs bg-surface-container-low text-on-surface-variant">
+                  ⚠️ هذه الطريقة من النوع الرقمي القديم ولا تظهر للطلاب في شاشة الدفع الحالية.
+                </div>
+              )}
               <div>
                 <label className="block text-sm mb-1 text-on-surface-variant">تعليمات تظهر للطالب</label>
-                <textarea placeholder="حوّل المبلغ ثم ارفع صورة الإيصال..." value={paymentForm.instructions}
+                <textarea placeholder="توجّه إلى خزنة المعهد واذكر رقم الحجز، ثم ارفع صورة الإيصال من صفحة طلباتي..." value={paymentForm.instructions}
                   onChange={e => setPaymentForm({ ...paymentForm, instructions: e.target.value })}
                   className="md3-field" />
               </div>
@@ -1492,42 +1449,15 @@ export default function SettingsPage() {
           {/* Certificate Design Settings */}
           <div className="md3-card md3-card--outlined p-5 space-y-4">
             <div>
-              <h2 className="text-base font-semibold text-on-surface">🎨 تصميم الشهادة</h2>
-              <p className="text-sm mt-1 text-on-surface-variant">تخصيص النصوص والتوقيعات التي تظهر في الشهادة.</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm mb-1 text-on-surface-variant">عنوان الشهادة (عربي)</label>
-                <input value={certSettings.certificateTitle}
-                  onChange={e => setCertSettings(p => ({ ...p, certificateTitle: e.target.value }))}
-                  className="md3-field" />
-              </div>
-              <div>
-                <label className="block text-sm mb-1 text-on-surface-variant">عنوان الشهادة (إنجليزي)</label>
-                <input value={certSettings.certificateTitleEn}
-                  onChange={e => setCertSettings(p => ({ ...p, certificateTitleEn: e.target.value }))}
-                  className="md3-field" />
-              </div>
-              <div>
-                <label className="block text-sm mb-1 text-on-surface-variant">اسم المدير (للتوقيع)</label>
-                <input value={certSettings.directorName}
-                  onChange={e => setCertSettings(p => ({ ...p, directorName: e.target.value }))}
-                  placeholder="أحمد حسن"
-                  className="md3-field" />
-              </div>
-              <div>
-                <label className="block text-sm mb-1 text-on-surface-variant">منصب المدير</label>
-                <input value={certSettings.directorTitle}
-                  onChange={e => setCertSettings(p => ({ ...p, directorTitle: e.target.value }))}
-                  className="md3-field" />
-              </div>
+              <h2 className="text-base font-semibold text-on-surface">🎓 توقيع الشهادة الرسمي</h2>
+              <p className="text-sm mt-1 text-on-surface-variant">اسم مدير وحدة التدريب والتطوير الذي يظهر في توقيع الشهادة المعتمدة.</p>
             </div>
 
             <div>
-              <label className="block text-sm mb-1 text-on-surface-variant">نص التذييل القانوني</label>
-              <textarea value={certSettings.footerText}
-                onChange={e => setCertSettings(p => ({ ...p, footerText: e.target.value }))}
+              <label className="block text-sm mb-1 text-on-surface-variant">اسم المدير (للتوقيع)</label>
+              <input value={certSettings.directorName}
+                onChange={e => setCertSettings(p => ({ ...p, directorName: e.target.value }))}
+                placeholder="دكتور شيماء محمد محمد عبد الدايم"
                 className="md3-field" />
             </div>
 
@@ -1542,10 +1472,10 @@ export default function SettingsPage() {
             <div className="p-4 rounded-md3-md text-sm bg-surface-container-low text-on-surface-variant">
               <p><strong>📋 ملاحظات مهمة:</strong></p>
               <ul className="mt-2 space-y-1 list-disc list-inside">
-                <li>الإصدار التلقائي يعمل عند اكتمال جميع المحاضرات في المجموعة (.Admin يضغط "إتمام" على كل محاضرة)</li>
-                <li>الإصدار اليدوي من صفحة "الشهادات" يعمل بدون شروط حضور أو إكمال</li>
-                <li>الإشعارات تُرسل تلقائياً عند إصدار الشهادة (بريد + تيليجرام)</li>
-                <li>الطالب يقدر يحمّل الشهادة كـ PDF من لوحة التحكم</li>
+                <li>تصدر الشهادة تلقائياً عند إنهاء المجموعة (حسب إعدادات الحضور أعلاه)، أو مباشرة بعد تسليم الطالب للاستبيان إذا كان طلبه مدفوعاً.</li>
+                <li>الإصدار اليدوي من صفحة «الشهادات» يعمل في أي وقت بدون شروط حضور أو إكمال.</li>
+                <li>الإشعارات تُرسل تلقائياً عند إصدار الشهادة (داخل المنصة + بريد + تيليجرام).</li>
+                <li>يستطيع الطالب عرض الشهادة أو تحميلها كـ PDF من صفحة «حسابي» أو صفحة التحقق.</li>
               </ul>
             </div>
           </div>

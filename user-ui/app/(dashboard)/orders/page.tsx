@@ -34,12 +34,21 @@ interface OrderDetail extends Order {
 }
 
 const statusStyles: Record<string, { bg: string; fg: string }> = {
-  pending: { bg: '#fef3c7', fg: '#92400e' },
-  review: { bg: '#dbeafe', fg: '#1e40af' },
-  paid: { bg: '#dcfce7', fg: '#166534' },
-  cancelled: { bg: '#fee2e2', fg: '#991b1b' },
+  pending: { bg: 'var(--md-sys-color-warning-container)', fg: 'var(--md-sys-color-on-warning-container)' },
+  review: { bg: 'var(--md-sys-color-info-container)', fg: 'var(--md-sys-color-on-info-container)' },
+  paid: { bg: 'var(--md-sys-color-success-container)', fg: 'var(--md-sys-color-on-success-container)' },
+  cancelled: { bg: 'var(--md-sys-color-error-container)', fg: 'var(--md-sys-color-on-error-container)' },
 };
 const statusLabels: Record<string, string> = { pending: 'حجز', review: 'قيد المراجعة', paid: 'مدفوع', cancelled: 'ملغي' };
+const paymentLabels: Record<string, string> = {
+  cash: 'نقدي (خزنة المعهد)',
+  wallet: 'محفظة إلكترونية',
+  instapay: 'إنستاباي',
+  transfer: 'تحويل بنكي',
+  bank_transfer: 'تحويل بنكي',
+  free: 'مجاني',
+};
+const paymentLabel = (method?: string) => paymentLabels[method || 'cash'] || method || 'نقدي (خزنة المعهد)';
 
 /* Items + receipt shared by the mobile sheet and the desktop dialog. */
 function OrderExtra({ order, onRemoveItem, busy }: { order: OrderDetail; onRemoveItem?: (courseId: number) => void; busy?: boolean }) {
@@ -213,7 +222,7 @@ export default function OrdersPage() {
                       </span>
                       {order.payment_method && (
                         <span className="text-xs flex items-center gap-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                          <span className="material-symbols-outlined text-[14px]">payment</span> {order.payment_method}
+                          <span className="material-symbols-outlined text-[14px]">payment</span> {paymentLabel(order.payment_method)}
                         </span>
                       )}
                     </div>
@@ -287,8 +296,8 @@ export default function OrdersPage() {
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   {[
                     { label: 'المبلغ', value: <span style={{ color: 'var(--md-sys-color-primary)' }}>{detailOrder.amount} ج.م</span> },
-                    { label: 'الحالة', value: <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: statusStyles[detailOrder.status]?.bg || '#f3f4f6', color: statusStyles[detailOrder.status]?.fg || '#374151' }}>{statusLabels[detailOrder.status]}</span> },
-                    { label: 'طريقة الدفع', value: <span style={{ color: 'var(--md-sys-color-on-surface)' }}>{detailOrder.payment_method || 'cash'}</span> },
+                    { label: 'الحالة', value: <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: statusStyles[detailOrder.status]?.bg || 'var(--md-sys-color-surface-container-highest)', color: statusStyles[detailOrder.status]?.fg || 'var(--md-sys-color-on-surface-variant)' }}>{statusLabels[detailOrder.status]}</span> },
+                    { label: 'طريقة الدفع', value: <span style={{ color: 'var(--md-sys-color-on-surface)' }}>{paymentLabel(detailOrder.payment_method)}</span> },
                     { label: 'التاريخ', value: <span style={{ color: 'var(--md-sys-color-on-surface)' }}>{new Date(detailOrder.created_at).toLocaleDateString('ar-EG')}</span> },
                   ].map((item, i) => (
                     <div key={i} className="p-3 rounded-md3-md" style={{ backgroundColor: 'var(--md-sys-color-surface-container-low)' }}>
@@ -353,8 +362,8 @@ export default function OrdersPage() {
                   <div className="grid grid-cols-2 gap-3 text-sm">
                     {[
                       { label: 'المبلغ', value: <span style={{ color: 'var(--md-sys-color-primary)' }}>{detailOrder.amount} ج.م</span> },
-                      { label: 'الحالة', value: <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: statusStyles[detailOrder.status]?.bg || '#f3f4f6', color: statusStyles[detailOrder.status]?.fg || '#374151' }}>{statusLabels[detailOrder.status]}</span> },
-                      { label: 'طريقة الدفع', value: <span style={{ color: 'var(--md-sys-color-on-surface)' }}>{detailOrder.payment_method || 'cash'}</span> },
+                      { label: 'الحالة', value: <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: statusStyles[detailOrder.status]?.bg || 'var(--md-sys-color-surface-container-highest)', color: statusStyles[detailOrder.status]?.fg || 'var(--md-sys-color-on-surface-variant)' }}>{statusLabels[detailOrder.status]}</span> },
+                      { label: 'طريقة الدفع', value: <span style={{ color: 'var(--md-sys-color-on-surface)' }}>{paymentLabel(detailOrder.payment_method)}</span> },
                       { label: 'التاريخ', value: <span style={{ color: 'var(--md-sys-color-on-surface)' }}>{new Date(detailOrder.created_at).toLocaleDateString('ar-EG')}</span> },
                     ].map((item, i) => (
                       <div key={i} className="p-3 rounded-md3-md" style={{ backgroundColor: 'var(--md-sys-color-surface-container-low)' }}>

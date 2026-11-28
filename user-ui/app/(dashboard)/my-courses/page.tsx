@@ -48,10 +48,10 @@ interface Lecture {
 }
 
 const statusColorMap: Record<string, { bg: string; fg: string }> = {
-  pending: { bg: '#fef3c7', fg: '#92400e' },
-  active: { bg: '#d1fae5', fg: '#065f46' },
-  completed: { bg: '#dbeafe', fg: '#1e40af' },
-  cancelled: { bg: '#fee2e2', fg: '#991b1b' },
+  pending: { bg: 'var(--md-sys-color-warning-container)', fg: 'var(--md-sys-color-on-warning-container)' },
+  active: { bg: 'var(--md-sys-color-success-container)', fg: 'var(--md-sys-color-on-success-container)' },
+  completed: { bg: 'var(--md-sys-color-info-container)', fg: 'var(--md-sys-color-on-info-container)' },
+  cancelled: { bg: 'var(--md-sys-color-error-container)', fg: 'var(--md-sys-color-on-error-container)' },
 };
 
 const statusLabels: Record<string, string> = {
@@ -62,15 +62,15 @@ const statusLabels: Record<string, string> = {
 };
 
 const progressColors = [
-  { threshold: 80, color: '#dc2626', label: 'أوشكت على الانتهاء!' },
-  { threshold: 50, color: '#d97706', label: 'استمر!' },
-  { threshold: 0, color: '#16a34a', label: 'بداية قوية!' },
+  { threshold: 80, color: 'var(--md-sys-color-error)', label: 'أوشكت على الانتهاء!' },
+  { threshold: 50, color: 'var(--md-sys-color-warning)', label: 'استمر!' },
+  { threshold: 0, color: 'var(--md-sys-color-success)', label: 'بداية قوية!' },
 ];
 
 function getProgressColor(pct: number): string {
-  if (pct >= 80) return '#dc2626';
-  if (pct >= 50) return '#d97706';
-  return '#16a34a';
+  if (pct >= 80) return 'var(--md-sys-color-error)';
+  if (pct >= 50) return 'var(--md-sys-color-warning)';
+  return 'var(--md-sys-color-success)';
 }
 
 function formatTime(dt: string): string {

@@ -22,14 +22,14 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
-  const [editForm, setEditForm] = useState({ amount: 0, notes_team: '', notes_student: '', payment_method: '', sender_phone: '' });
+  const [editForm, setEditForm] = useState({ amount: 0, notes_team: '', notes_student: '', payment_method: 'cash' });
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<any>(null);
   const [deleting, setDeleting] = useState(false);
   const [removingItem, setRemovingItem] = useState<number | null>(null);
 
   const [addModal, setAddModal] = useState(false);
-  const [addForm, setAddForm] = useState({ user_id: '', course_ids: [] as string[], payment_method: 'cash', notes_team: '', notes_student: '', sender_phone: '' });
+  const [addForm, setAddForm] = useState({ user_id: '', course_ids: [] as string[], payment_method: 'cash', notes_team: '', notes_student: '' });
   const [students, setStudents] = useState<any[]>([]);
   const [courses, setCourses] = useState<any[]>([]);
   const [adding, setAdding] = useState(false);
@@ -71,7 +71,7 @@ export default function OrdersPage() {
 
   const openDetail = (order: any) => {
     setSelectedOrder(order);
-    setEditForm({ amount: order.amount, notes_team: order.notes_team || order.notes || '', notes_student: order.notes_student || '', payment_method: order.payment_method || '', sender_phone: order.sender_phone || '' });
+    setEditForm({ amount: order.amount, notes_team: order.notes_team || order.notes || '', notes_student: order.notes_student || '', payment_method: order.payment_method || 'cash' });
     setEditing(false);
   };
 
@@ -101,7 +101,6 @@ export default function OrdersPage() {
           notes_team: editForm.notes_team,
           notes_student: editForm.notes_student,
           payment_method: editForm.payment_method,
-          sender_phone: editForm.sender_phone,
         }),
       });
       toast('تم تحديث الطلب بنجاح', 'success');
@@ -141,7 +140,7 @@ export default function OrdersPage() {
   };
 
   const openAddOrder = async () => {
-    setAddForm({ user_id: '', course_ids: [], payment_method: activePaymentMethods[0]?.key || 'cash', notes_team: '', notes_student: '', sender_phone: '' });
+    setAddForm({ user_id: '', course_ids: [], payment_method: activePaymentMethods[0]?.key || 'cash', notes_team: '', notes_student: '' });
     setAddModal(true);
     try {
       const [studs, crs] = await Promise.all([
@@ -170,7 +169,6 @@ export default function OrdersPage() {
           payment_method: addForm.payment_method,
           notes_team: addForm.notes_team,
           notes_student: addForm.notes_student,
-          sender_phone: addForm.sender_phone,
         }),
       });
       toast('تم إنشاء الحجز بنجاح', 'success');
@@ -244,7 +242,6 @@ export default function OrdersPage() {
             { key: 'title_ar', label: 'الكورسات', render: (v: string, r: any) =>
               <span style={{ color: 'var(--md-sys-color-on-surface)' }}>{Array.isArray(r.items) && r.items.length ? r.items.map((i: any) => i.title_ar).join('، ') : v || '-'}</span> },
             { key: 'amount', label: 'المبلغ', align: 'center', nowrap: true, render: (v: number) => `${v} ج.م` },
-            { key: 'sender_phone', label: 'رقم المحوِّل', render: (v: string) => v || '-' },
             { key: 'status', label: 'الحالة', render: (v: string, row: any) => (
               <select value={v} onChange={e => { e.stopPropagation(); updateStatus(row.id, e.target.value); }}
                 onClick={e => e.stopPropagation()}
@@ -259,7 +256,7 @@ export default function OrdersPage() {
             { key: 'created_at', label: 'التاريخ', align: 'center', nowrap: true, render: (v: string) => new Date(v).toLocaleDateString('ar-EG') },
             { key: 'actions', label: 'الإجراءات', render: (_: any, row: any) => (
               <div className="flex gap-1" onClick={e => e.stopPropagation()}>
-                <button onClick={() => { setSelectedOrder(row); setEditForm({ amount: row.amount, notes_team: row.notes_team || row.notes || '', notes_student: row.notes_student || '', payment_method: row.payment_method || '', sender_phone: row.sender_phone || '' }); setEditing(true); }}
+                <button onClick={() => { setSelectedOrder(row); setEditForm({ amount: row.amount, notes_team: row.notes_team || row.notes || '', notes_student: row.notes_student || '', payment_method: row.payment_method || 'cash' }); setEditing(true); }}
                   className="md3-btn md3-btn--text text-xs" style={{ minHeight: 32, padding: '0 10px' }}>تعديل</button>
                 <button onClick={() => setConfirmDelete(row)}
                   className="md3-btn md3-btn--text text-xs" style={{ minHeight: 32, padding: '0 10px', color: 'var(--md-sys-color-error)' }}>حذف</button>
@@ -335,12 +332,6 @@ export default function OrdersPage() {
                     <span className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>ملاحظات فريق العمل</span>
                     <textarea value={editForm.notes_team} onChange={e => setEditForm({ ...editForm, notes_team: e.target.value })}
                       className="w-full px-3 py-1.5 rounded-lg border text-sm h-16"
-                      style={{ backgroundColor: 'var(--md-sys-color-surface-container-low)', borderColor: 'var(--md-sys-color-outline-variant)', color: 'var(--md-sys-color-on-surface)' }} />
-                  </div>
-                  <div className="p-3" style={{ backgroundColor: 'var(--md-sys-color-surface-container)', borderRadius: 'var(--md-sys-shape-corner-small)' }}>
-                    <span className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>رقم المحوِّل</span>
-                    <input type="text" value={editForm.sender_phone} onChange={e => setEditForm({ ...editForm, sender_phone: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg border text-sm"
                       style={{ backgroundColor: 'var(--md-sys-color-surface-container-low)', borderColor: 'var(--md-sys-color-outline-variant)', color: 'var(--md-sys-color-on-surface)' }} />
                   </div>
                   <div className="p-3 rounded-xl col-span-2" style={{ backgroundColor: 'var(--md-sys-color-surface-container)' }}>
@@ -490,12 +481,6 @@ export default function OrdersPage() {
             <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>ملاحظات فريق العمل (داخلي)</label>
             <textarea value={addForm.notes_team} onChange={e => setAddForm({ ...addForm, notes_team: e.target.value })}
               className="md3-field h-16" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>رقم المحوِّل</label>
-            <input type="text" value={addForm.sender_phone} onChange={e => setAddForm({ ...addForm, sender_phone: e.target.value })}
-              placeholder="رقم الهاتف أو المحفظة الذي حُوِّل منه"
-              className="md3-field" />
           </div>
           <div>
             <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>ملاحظات الطالب (تظهر له)</label>

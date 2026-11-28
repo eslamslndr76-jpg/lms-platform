@@ -9,10 +9,14 @@ import Modal from '../../../components/Modal';
 import ConfirmDialog from '../../../components/ConfirmDialog';
 import Skeleton from '../../../components/Skeleton';
 import StatusBadge from '../../../components/StatusBadge';
-import { compressAndEncode } from '../../../lib/imageUtils';
 import { useToast } from '../../../components/Toast';
 import { useAdminAuth } from '../../../lib/auth';
 import ExportButton from '../../../components/ExportButton';
+import CourseForm, {
+  CourseFormValues,
+  EMPTY_COURSE_FORM,
+  courseToFormValues,
+} from '../../../components/CourseForm';
 import { QRCodeSVG } from 'qrcode.react';
 
 const daysOfWeek = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -42,7 +46,7 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
   const [error, setError] = useState('');
 
   const [editModal, setEditModal] = useState(false);
-  const [editForm, setEditForm] = useState<any>({});
+  const [editForm, setEditForm] = useState<CourseFormValues>({ ...EMPTY_COURSE_FORM });
   const [saving, setSaving] = useState(false);
 
   const [groups, setGroups] = useState<any[]>([]);
@@ -278,27 +282,21 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
 
   const startEdit = () => {
     if (!course) return;
-    setEditForm({
-      title_ar: course.title_ar, title_en: course.title_en, description: course.description || '',
-      price: course.price, category_id: course.category_id?.toString() || '',
-      image_url: course.image_url || '', max_students: course.max_students,
-      lecture_count: course.lecture_count || 0, lecture_duration: course.lecture_duration || 0,
-      instructor: course.instructor || '', materials_url: course.materials_url || '',
-      course_mode: course.course_mode || 'online',
-      featured: Boolean(Number(course.featured)), enable_direct_purchase: course.enable_direct_purchase !== 0,
-      enable_mobile_sticky_cta: course.enable_mobile_sticky_cta !== 0,
-      auto_assign: Boolean(Number(course.auto_assign)),
-      prevent_overlap: course.prevent_overlap !== undefined ? Boolean(Number(course.prevent_overlap)) : true,
-    });
+    setEditForm(courseToFormValues(course));
     setEditModal(true);
   };
 
   const saveEdit = async () => {
+    if (saving) return;
     setSaving(true);
     try {
       await api(`/api/courses/${courseId}`, {
         method: 'PUT',
-        body: JSON.stringify({ ...editForm, category_id: editForm.category_id ? Number(editForm.category_id) : null }),
+        body: JSON.stringify({
+          ...editForm,
+          category_id: editForm.category_id ? Number(editForm.category_id) : null,
+          materials_url: editForm.materials_url.trim() || null,
+        }),
       });
       setEditModal(false);
       toast('تم حفظ التعديلات', 'success');
@@ -1255,6 +1253,14 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
                 <span style={{ color: 'var(--md-sys-color-on-surface)' }}>{course.instructor}</span>
               </div>
             )}
+            {course.materials_url && (
+              <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--md-sys-color-surface-container)' }}>
+                <span className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>المادة العلمية</span>
+                <a href={course.materials_url} target="_blank" rel="noopener noreferrer" className="text-sm underline break-all" style={{ color: 'var(--md-sys-color-primary)' }}>
+                  فتح رابط المادة العلمية ↗
+                </a>
+              </div>
+            )}
             {course.image_url && (
               <div className="p-3 rounded-xl col-span-2">
                 <img src={course.image_url} alt={course.title_ar} className="h-32 rounded-xl object-cover" />
@@ -1265,6 +1271,18 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
             <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--md-sys-color-surface-container)' }}>
               <span className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>الوصف</span>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface)' }}>{course.description}</p>
+            </div>
+          )}
+          {course.introduction && (
+            <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--md-sys-color-surface-container)' }}>
+              <span className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>مقدمة الكورس</span>
+              <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--md-sys-color-on-surface)' }}>{course.introduction}</p>
+            </div>
+          )}
+          {course.target_audience && (
+            <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--md-sys-color-surface-container)' }}>
+              <span className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>الفئة المستهدفة</span>
+              <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--md-sys-color-on-surface)' }}>{course.target_audience}</p>
             </div>
           )}
         </div>
@@ -1547,157 +1565,14 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
 
       {/* ===================== EDIT COURSE MODAL ===================== */}
       <Modal open={editModal} onClose={() => setEditModal(false)} title={`تعديل: ${editForm.title_ar || ''}`} size="lg">
-        <div className="space-y-3 max-h-[70vh] overflow-y-auto">
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>اسم الكورس بالعربية</label>
-            <input value={editForm.title_ar} onChange={e => setEditForm({ ...editForm, title_ar: e.target.value })}
-              className="md3-field" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>Course name in English</label>
-            <input value={editForm.title_en} onChange={e => setEditForm({ ...editForm, title_en: e.target.value })}
-              className="md3-field" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>وصف الكورس</label>
-            <textarea value={editForm.description} onChange={e => setEditForm({ ...editForm, description: e.target.value })}
-              className="md3-field" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>سعر الكورس (0 = مجاني)</label>
-            <input type="number" value={editForm.price} onChange={e => setEditForm({ ...editForm, price: Number(e.target.value) })}
-              className="md3-field" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>التصنيف</label>
-            <select value={editForm.category_id} onChange={e => setEditForm({ ...editForm, category_id: e.target.value })}
-              className="md3-field">
-              <option value="">اختر تصنيف (اختياري)</option>
-              {categories.map((c: any) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>عدد المحاضرات</label>
-            <input type="number" value={editForm.lecture_count} onChange={e => setEditForm({ ...editForm, lecture_count: Number(e.target.value) })}
-              className="md3-field" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>مدة المحاضرة (ساعة)</label>
-            <input type="number" step="0.5" value={editForm.lecture_duration} onChange={e => setEditForm({ ...editForm, lecture_duration: Number(e.target.value) })}
-              className="md3-field" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>اسم المدرب</label>
-            <input value={editForm.instructor} onChange={e => setEditForm({ ...editForm, instructor: e.target.value })}
-              className="md3-field" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>رابط المادة العلمية (Google Drive / PDF)</label>
-            <input type="url" dir="ltr" placeholder="https://drive.google.com/file/d/..." value={editForm.materials_url || ''}
-              onChange={e => setEditForm({ ...editForm, materials_url: e.target.value })}
-              maxLength={500}
-              className="md3-field" />
-            <p className="text-xs mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-              للملفات الأكبر من 20 ميجا ارفعها على درايف وضع رابط المشاركة هنا. يظهر الرابط للطلاب المسجلين فقط.
-            </p>
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>الحد الأقصى للطلاب</label>
-            <input type="number" value={editForm.max_students} onChange={e => setEditForm({ ...editForm, max_students: Number(e.target.value) })}
-              className="md3-field" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>نوع الكورس</label>
-            <select value={editForm.course_mode} onChange={e => setEditForm({ ...editForm, course_mode: e.target.value })}
-              className="md3-field">
-              <option value="online">أونلاين</option>
-              <option value="offline">أوفلاين (حضوري)</option>
-            </select>
-          </div>
-          <div className="flex items-center gap-3 py-2">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={editForm.featured} onChange={e => setEditForm({ ...editForm, featured: e.target.checked })} className="accent-primary w-4 h-4" />
-              <span className="text-sm" style={{ color: 'var(--md-sys-color-on-surface)' }}>⭐ كورس مميز (يظهر في الصفحة الرئيسية)</span>
-            </label>
-          </div>
-          <div className="flex items-center gap-3 py-2">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={editForm.enable_direct_purchase} onChange={e => setEditForm({ ...editForm, enable_direct_purchase: e.target.checked })} className="accent-primary w-4 h-4" />
-              <span className="text-sm" style={{ color: 'var(--md-sys-color-on-surface)' }}>💳 تفعيل الشراء المباشر</span>
-            </label>
-          </div>
-          <div className="flex items-center gap-3 py-2">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={editForm.enable_mobile_sticky_cta} onChange={e => setEditForm({ ...editForm, enable_mobile_sticky_cta: e.target.checked })} className="accent-primary w-4 h-4" />
-              <span className="text-sm" style={{ color: 'var(--md-sys-color-on-surface)' }}>📱 إظهار شريط الشراء السفلي في الموبايل</span>
-            </label>
-          </div>
-          <div>
-            <label className="block text-sm mb-2" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>نوع التسكين</label>
-            <div className="flex rounded-xl overflow-hidden border" style={{ borderColor: 'var(--md-sys-color-outline-variant)' }}>
-              <button type="button" onClick={() => setEditForm({ ...editForm, auto_assign: false })}
-                className={`flex-1 py-2.5 text-sm font-medium transition-all ${
-                  !editForm.auto_assign
-                    ? 'bg-primary text-on-primary'
-                    : 'text-on-surface hover:bg-surface-container-high'
-                }`}
-                style={{
-                  backgroundColor: !editForm.auto_assign ? 'var(--md-sys-color-primary)' : 'transparent',
-                  color: !editForm.auto_assign ? 'var(--md-sys-color-on-primary)' : 'var(--md-sys-color-on-surface)',
-                }}>
-                👤 تسكين يدوي
-              </button>
-              <button type="button" onClick={() => setEditForm({ ...editForm, auto_assign: true })}
-                className={`flex-1 py-2.5 text-sm font-medium transition-all ${
-                  editForm.auto_assign
-                    ? 'bg-primary text-on-primary'
-                    : 'text-on-surface hover:bg-surface-container-high'
-                }`}
-                style={{
-                  backgroundColor: editForm.auto_assign ? 'var(--md-sys-color-primary)' : 'transparent',
-                  color: editForm.auto_assign ? 'var(--md-sys-color-on-primary)' : 'var(--md-sys-color-on-surface)',
-                }}>
-                🤖 تسكين تلقائي
-              </button>
-            </div>
-            <p className="text-xs mt-1.5" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-              {editForm.auto_assign
-                ? 'عند تأكيد دفع الطالب، يُسكن تلقائياً في أول مجموعة متاحة'
-                : 'الطلاب يظهرون في "غير مسكنين" ويحتاجون تسكين يدوي من المشرف'}
-            </p>
-          </div>
-          <div className="flex items-center gap-3 py-2">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={editForm.prevent_overlap} onChange={e => setEditForm({ ...editForm, prevent_overlap: e.target.checked })} className="accent-amber-600 w-4 h-4" />
-              <span className="text-sm font-medium" style={{ color: 'var(--md-sys-color-on-warning-container)' }}>🔒 منع تداخل المجموعات النشطة</span>
-            </label>
-          </div>
-          <div className="col-span-2 -mt-1 mb-2 p-2.5 rounded-xl text-xs" style={{ backgroundColor: 'var(--md-sys-color-warning-container)', border: '1px solid var(--md-sys-color-warning-container)' }}>
-            <span style={{ color: 'var(--md-sys-color-on-warning-container)' }}>عند التفعيل: لا يُسمح بوجود أكثر من مجموعة نشطة (is_active=1) لنفس الكورس في نفس الوقت. أي مجموعة جديدة تُنشأ كـ "غير نشطة" تلقائياً.</span>
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--md-sys-color-on-surface)' }}>صورة الكورس</label>
-            <input type="file" accept="image/*"
-              onChange={async e => {
-                const file = e.target.files?.[0];
-                if (file) { const dataUrl = await compressAndEncode(file); setEditForm({ ...editForm, image_url: dataUrl }); }
-              }}
-              className="w-full text-sm" style={{ color: 'var(--md-sys-color-on-surface)' }} />
-            {editForm.image_url && (
-              <div className="relative mt-2 inline-block">
-                <img src={editForm.image_url} alt="Preview" className="h-20 rounded-xl object-cover" />
-                <button onClick={() => setEditForm({ ...editForm, image_url: '' })} className="absolute -top-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center"
-                  style={{ backgroundColor: 'var(--md-sys-color-error)', color: 'var(--md-sys-color-on-error)' }}>
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden>close</span>
-                </button>
-              </div>
-            )}
-          </div>
-          <button onClick={saveEdit} disabled={saving}
-            className="md3-btn md3-btn--filled w-full font-medium">
-            {saving ? 'جاري الحفظ...' : 'حفظ التعديلات'}
-          </button>
-        </div>
+        <CourseForm
+          value={editForm}
+          onChange={setEditForm}
+          categories={categories}
+          saving={saving}
+          submitLabel="حفظ التعديلات"
+          onSubmit={saveEdit}
+        />
       </Modal>
 
       {/* ===================== ADD GROUP MODAL ===================== */}

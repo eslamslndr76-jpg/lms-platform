@@ -164,7 +164,6 @@ function formatCairoFromRaw(value: unknown): string {
 const VERIFICATION_METHOD_LABELS: Record<string, string> = {
   qr: 'كود QR',
   manual: 'يدوي',
-  bluetooth: 'بلوتوث',
   code: 'كود',
 };
 

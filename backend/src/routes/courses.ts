@@ -117,12 +117,25 @@ router.post('/:id/announce', authMiddleware, requireRole(ADMIN, EMPLOYEE), requi
 
 router.post('/', authMiddleware, requireRole(ADMIN, EMPLOYEE), requirePermission('courses', 'write'), async (req: Request, res: Response) => {
   try {
-    const { title_ar, title_en, description, price, category_id, image_url, max_students, lecture_count, lecture_duration, instructor, materials_url, course_mode, featured, enable_direct_purchase, auto_assign, enable_mobile_sticky_cta } = req.body;
+    const {
+      title_ar, title_en, description, price, category_id, image_url,
+      max_students, lecture_count, lecture_duration, instructor, materials_url,
+      course_mode, featured, enable_direct_purchase, auto_assign,
+      enable_mobile_sticky_cta, prevent_overlap, introduction, target_audience,
+    } = req.body;
     if (!title_ar || !title_en) return res.status(400).json({ error: 'Arabic and English titles required' });
     const result = await sql(
-      `INSERT INTO courses (title_ar, title_en, description, price, category_id, image_url, max_students, lecture_count, lecture_duration, instructor, materials_url, course_mode, featured, enable_direct_purchase, auto_assign, enable_mobile_sticky_cta)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      title_ar, title_en, description || '', price || 0, category_id || null, image_url || null, max_students || 30, lecture_count || 0, lecture_duration || 0, instructor || '', materials_url || null, course_mode || 'online', featured ? 1 : 0, enable_direct_purchase !== undefined ? (enable_direct_purchase ? 1 : 0) : 1, auto_assign !== undefined ? (auto_assign ? 1 : 0) : 1, enable_mobile_sticky_cta !== undefined ? (enable_mobile_sticky_cta ? 1 : 0) : 1,
+      `INSERT INTO courses (title_ar, title_en, description, price, category_id, image_url, max_students, lecture_count, lecture_duration, instructor, materials_url, course_mode, featured, enable_direct_purchase, auto_assign, enable_mobile_sticky_cta, prevent_overlap, introduction, target_audience)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      title_ar, title_en, description || '', price || 0, category_id || null, image_url || null,
+      max_students || 30, lecture_count || 0, lecture_duration || 0, instructor || '',
+      materials_url || null, course_mode || 'online', featured ? 1 : 0,
+      enable_direct_purchase !== undefined ? (enable_direct_purchase ? 1 : 0) : 1,
+      auto_assign !== undefined ? (auto_assign ? 1 : 0) : 1,
+      enable_mobile_sticky_cta !== undefined ? (enable_mobile_sticky_cta ? 1 : 0) : 1,
+      prevent_overlap !== undefined ? (prevent_overlap ? 1 : 0) : 1,
+      introduction || '',
+      target_audience || '',
     );
     const courseId = Number(result.lastInsertRowid);
     // A course created as published (is_active defaults to 1) triggers the
@@ -138,7 +151,13 @@ router.post('/', authMiddleware, requireRole(ADMIN, EMPLOYEE), requirePermission
 
 router.put('/:id', authMiddleware, requireRole(ADMIN, EMPLOYEE), requirePermission('courses', 'write'), async (req: Request, res: Response) => {
   try {
-    const allowed = ['title_ar', 'title_en', 'description', 'price', 'category_id', 'image_url', 'max_students', 'lecture_count', 'lecture_duration', 'instructor', 'materials_url', 'course_mode', 'is_active', 'featured', 'enable_direct_purchase', 'enable_mobile_sticky_cta', 'auto_assign', 'prevent_overlap'];
+    const allowed = [
+      'title_ar', 'title_en', 'description', 'price', 'category_id', 'image_url',
+      'max_students', 'lecture_count', 'lecture_duration', 'instructor', 'materials_url',
+      'course_mode', 'is_active', 'featured', 'enable_direct_purchase',
+      'enable_mobile_sticky_cta', 'auto_assign', 'prevent_overlap',
+      'introduction', 'target_audience',
+    ];
     const sets: string[] = [];
     const params: any[] = [];
     for (const key of allowed) {

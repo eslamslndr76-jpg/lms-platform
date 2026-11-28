@@ -66,7 +66,7 @@ router.post('/', async (req: Request, res: Response) => {
   try {
     const key = String(req.body?.key ?? '').trim().toLowerCase();
     const label = readText(req.body?.label, LIMITS.label);
-    const kind = String(req.body?.kind ?? 'digital').trim();
+    const kind = String(req.body?.kind ?? 'cash').trim();
     const accountNumber = readText(req.body?.account_number, LIMITS.account_number);
     const accountName = readText(req.body?.account_name, LIMITS.account_name);
     const instructions = readText(req.body?.instructions, LIMITS.instructions);

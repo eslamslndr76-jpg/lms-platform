@@ -323,7 +323,6 @@ export const DEFAULT_SETTINGS = {
     messageFooter:
       'هذه المنصة مقدمة من وحدة التدريب و التطوير بالتعاون مع المعهد العالي للعلوم الإدارية بالقطامية (HIMS)',
   },
-  aiKeys: [],
 };
 
 export const SEED_SQL = `
@@ -333,6 +332,5 @@ INSERT OR IGNORE INTO roles (id, name, permissions) VALUES
 (3, 'student', '{"courses": "read", "orders": "read"}');
 
 INSERT OR IGNORE INTO system_settings (key, value) VALUES
-('branding', '${JSON.stringify(JSON.stringify(DEFAULT_SETTINGS.branding))}'),
-('aiKeys', '${JSON.stringify(JSON.stringify(DEFAULT_SETTINGS.aiKeys))}');
+('branding', '${JSON.stringify(JSON.stringify(DEFAULT_SETTINGS.branding))}');
 `;

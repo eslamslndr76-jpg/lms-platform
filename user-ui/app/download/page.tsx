@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import { useBranding } from '../../components/BrandingProvider';
@@ -9,6 +8,7 @@ import { useBranding } from '../../components/BrandingProvider';
 export default function DownloadPage() {
   const { systemName, sloganAr, primaryColor, secondaryColor } = useBranding();
   const [downloadUrl, setDownloadUrl] = useState('/downloads/training-unit.apk');
+  const [appVersion, setAppVersion] = useState('1.0.8');
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<'attendance' | 'courses' | 'certs' | 'offline'>('attendance');
   const [downloading, setDownloading] = useState(false);
@@ -28,6 +28,9 @@ export default function DownloadPage() {
       .then((data) => {
         const direct = typeof data?.apkDirectUrl === 'string' ? data.apkDirectUrl.trim() : '';
         if (direct.startsWith('http')) setDownloadUrl(direct);
+        if (typeof data?.latestVersion === 'string' && data.latestVersion.trim()) {
+          setAppVersion(data.latestVersion.trim());
+        }
       })
       .catch(() => {});
   }, []);
@@ -119,7 +122,7 @@ export default function DownloadPage() {
               }}
             >
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-              <span>الإصدار الرسمي للإنتاج v1.0.0</span>
+              <span>الإصدار الرسمي للإنتاج v{appVersion}</span>
               <span className="opacity-40">•</span>
               <span>موقع ومحمي عتادياً</span>
             </div>
@@ -595,7 +598,7 @@ export default function DownloadPage() {
             </div>
             <div className="text-right">
               <div className="font-extrabold text-xs">تحميل تطبيق الأندرويد</div>
-              <div className="text-[10px] text-blue-200">الإصدار 1.0.0 • 68.8 MB</div>
+              <div className="text-[10px] text-blue-200">الإصدار {appVersion} • 68.8 MB</div>
             </div>
           </div>
           <span className="bg-white text-blue-600 px-3 py-1.5 rounded-xl text-xs font-black">
