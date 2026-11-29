@@ -5,7 +5,7 @@ import { seed } from './seed';
 // Bump this whenever SCHEMA_SQL, migrations, or seed() changes so existing
 // production databases run the initialization/migration pass once and skip ~80
 // sequential HTTP round-trips on subsequent serverless cold starts.
-const SCHEMA_VERSION = '2026-11-28-perf-v1';
+const SCHEMA_VERSION = '2026-11-29-users-section-v1';
 
 export async function initializeDatabase() {
   try {
