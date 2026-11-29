@@ -316,12 +316,22 @@ router.delete(
     try {
       const id = Number(req.params.id);
       if (id === req.user!.userId) return res.status(400).json({ error: 'Cannot delete yourself' });
+      // Delete every row that references the user before the user itself, so
+      // the FKs (which are enforced on Turso) do not block the delete.
+      await sql('DELETE FROM notifications WHERE user_id=?', id);
       await sql('DELETE FROM cart_items WHERE user_id=?', id);
+      await sql('DELETE FROM lecture_attendance WHERE user_id=?', id);
+      await sql('DELETE FROM group_surveys WHERE user_id=?', id);
+      await sql('DELETE FROM group_instructor_eval_scores WHERE student_id=?', id);
+      await sql('DELETE FROM group_instructor_evals WHERE instructor_user_id=?', id);
+      await sql('DELETE FROM group_student_history WHERE user_id=?', id);
       await sql('DELETE FROM group_students WHERE user_id=?', id);
       await sql('DELETE FROM receipts WHERE order_id IN (SELECT id FROM orders WHERE user_id=?)', id);
       await sql('DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE user_id=?)', id);
       await sql('DELETE FROM orders WHERE user_id=?', id);
       await sql('DELETE FROM certificates WHERE user_id=?', id);
+      await sql('DELETE FROM course_proposals WHERE instructor_user_id=?', id);
+      await sql('UPDATE groups SET instructor_user_id=NULL WHERE instructor_user_id=?', id);
       await sql('DELETE FROM users WHERE id=?', id);
       res.json({ message: 'User deleted permanently' });
     } catch {
