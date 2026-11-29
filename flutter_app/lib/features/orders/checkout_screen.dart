@@ -493,7 +493,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           loading: _methodsLoading,
           onReload: _loadPaymentInfo,
           orderId: _orderId,
-          amount: _orderAmount,
+          // Before the booking is created the amount comes from the reviewed
+          // total; after creation it comes from the server response.
+          amount: _orderId == null ? _total : _orderAmount,
           error: _stepError,
         );
     }
