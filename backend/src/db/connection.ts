@@ -57,6 +57,13 @@ export async function initializeDatabase() {
     "ALTER TABLE users ADD COLUMN is_enrolled INTEGER DEFAULT 0",
     "ALTER TABLE users ADD COLUMN university_name TEXT",
     "ALTER TABLE users ADD COLUMN university_code TEXT",
+    // Student section derived from the university code (1 → نظم ومعلومات الأعمال, 2 → إدارة الأعمال)
+    "ALTER TABLE users ADD COLUMN section TEXT",
+    // The national id belongs to students only. Clear any value mistakenly
+    // linked to a staff account (admin / employee / instructor).
+    "UPDATE users SET national_id=NULL WHERE national_id IS NOT NULL AND role_id<>3",
+    // Backfill the section for existing students from their university code.
+    "UPDATE users SET section = CASE SUBSTR(university_code,1,1) WHEN '1' THEN 'نظم ومعلومات الأعمال' WHEN '2' THEN 'إدارة الأعمال' ELSE section END WHERE university_code IS NOT NULL AND LENGTH(university_code)=7 AND SUBSTR(university_code,1,1) IN ('1','2')",
     "ALTER TABLE orders ADD COLUMN sender_phone TEXT",
     "ALTER TABLE orders ADD COLUMN cancel_reason TEXT",
     "ALTER TABLE courses ADD COLUMN auto_assign INTEGER DEFAULT 1",

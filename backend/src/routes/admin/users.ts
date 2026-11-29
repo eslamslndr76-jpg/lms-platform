@@ -13,8 +13,13 @@ import {
   parsePermissions,
 } from '../../middleware/rbac';
 import { attachOrderDetails } from '../../services/orderService';
+import { parseUniversityCode } from '../../utils/universityCode';
 
 const router = Router();
+
+// The institute every student account belongs to (student records no longer
+// carry a free-text university name).
+const INSTITUTE_NAME = 'المعهد العالي للعلوم الإدارية بالقطامية';
 
 /**
  * Student records are managed by admins and by employees that hold the
@@ -93,7 +98,7 @@ router.get(
         `SELECT u.id, u.name, u.email, u.phone, u.avatar, u.is_active, u.role_id, u.created_at,
                 u.last_login, u.permissions, r.name as role_name,
                 u.national_id, u.birth_date, u.gender, u.governorate, u.is_enrolled,
-                u.university_name, u.university_code
+                u.university_name, u.university_code, u.section
          FROM users u JOIN roles r ON u.role_id=r.id ${where}
          ORDER BY u.created_at DESC LIMIT ? OFFSET ?`,
         ...params, limit, offset,
@@ -119,20 +124,50 @@ router.post(
   requireUserPermission('write'),
   async (req: Request, res: Response) => {
     try {
-      const { name, email, password, phone, role_id, nationalId, birthDate, gender, governorate, isEnrolled, universityName, universityCode } = req.body;
-      if (!name || !email || !password) return res.status(400).json({ error: 'Name, email, and password required' });
+      const { name, email, password, phone, role_id, nationalId, birthDate, gender, governorate, universityCode } = req.body;
+      if (!name || !password) return res.status(400).json({ error: 'Name and password required' });
 
-      const existing = await sql('SELECT id FROM users WHERE email=?', email);
+      const targetRole = Number(role_id) || STUDENT;
+      const isStudent = targetRole === STUDENT;
+      if (!isStudent && !email) return res.status(400).json({ error: 'Email required' });
+      // A student's institutional email is derived from the 7-digit code; the
+      // national id is student-only (staff accounts can never carry one).
+      let finalEmail = String(email || '').trim().toLowerCase();
+      let section: string | null = null;
+      let studentCode: string | null = null;
+      if (isStudent) {
+        if (!universityCode) return res.status(400).json({ error: 'الكود الجامعي مطلوب للطالب' });
+        const codeInfo = parseUniversityCode(universityCode);
+        if (!codeInfo.valid) return res.status(400).json({ error: codeInfo.error || 'الكود الجامعي غير صالح' });
+        const codeCheck = await sql('SELECT id FROM users WHERE university_code=?', codeInfo.code);
+        if (codeCheck.rows.length > 0) return res.status(409).json({ error: 'الكود الجامعي مسجل بالفعل' });
+        finalEmail = codeInfo.email;
+        section = codeInfo.section;
+        studentCode = codeInfo.code;
+      } else if (nationalId) {
+        return res.status(403).json({ error: 'الرقم القومي مخصص لحسابات الطلاب فقط' });
+      }
+
+      const existing = await sql('SELECT id FROM users WHERE email=?', finalEmail);
       if (existing.rows.length > 0) return res.status(409).json({ error: 'Email already exists' });
+
+      if (isStudent && nationalId) {
+        if (!/^\d{14}$/.test(String(nationalId).replace(/\s/g, ''))) {
+          return res.status(400).json({ error: 'الرقم القومى يجب أن يكون 14 رقماً' });
+        }
+        const idCheck = await sql('SELECT id FROM users WHERE national_id=? AND role_id=?', String(nationalId).replace(/\s/g, ''), STUDENT);
+        if (idCheck.rows.length > 0) return res.status(409).json({ error: 'الرقم القومى مستخدم بالفعل' });
+      }
 
       const normalizedPhone = phone ? normalizePhone(phone) : null;
       const hashed = await bcrypt.hash(password, 10);
       const result = await sql(
-        `INSERT INTO users (name, email, password, phone, role_id, national_id, birth_date, gender, governorate, is_enrolled, university_name, university_code)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-        name, email, hashed, normalizedPhone, role_id || 3,
-        nationalId || null, birthDate || null, gender || null, governorate || null,
-        isEnrolled ? 1 : 0, universityName || null, universityCode || null,
+        `INSERT INTO users (name, email, password, phone, role_id, national_id, birth_date, gender, governorate, is_enrolled, university_name, university_code, section)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        name, finalEmail, hashed, normalizedPhone, targetRole,
+        isStudent ? (nationalId || null) : null, birthDate || null, gender || null, governorate || null,
+        isStudent ? 1 : 0, isStudent ? INSTITUTE_NAME : null,
+        studentCode, section,
       );
       res.status(201).json({ id: Number(result.lastInsertRowid) });
     } catch {
@@ -149,25 +184,60 @@ router.put(
   async (req: Request, res: Response) => {
     try {
       const id = Number(req.params.id);
-      const { name, email, phone, role_id, is_active, password, avatar, nationalId, birthDate, gender, governorate, isEnrolled, universityName, universityCode } = req.body;
+      const { name, email, phone, role_id, is_active, password, avatar, nationalId, birthDate, gender, governorate, universityCode } = req.body;
+
+      const targetRow = await sql('SELECT role_id, university_code FROM users WHERE id=?', id);
+      if (targetRow.rows.length === 0) return res.status(404).json({ error: 'User not found' });
+      // The role after this update (falls back to the current one when absent).
+      const effectiveRole = role_id !== undefined && role_id !== null && role_id !== '' ? Number(role_id) : Number(targetRow.rows[0].role_id);
+      const isStudent = effectiveRole === STUDENT;
+
+      // The national id is student-only: staff accounts can never set or link one.
+      if (nationalId !== undefined && nationalId !== null && nationalId !== '' && !isStudent) {
+        return res.status(403).json({ error: 'الرقم القومي مخصص لحسابات الطلاب فقط' });
+      }
+      if (isStudent && nationalId !== undefined && nationalId !== null && nationalId !== '') {
+        if (!/^\d{14}$/.test(String(nationalId).replace(/\s/g, ''))) {
+          return res.status(400).json({ error: 'الرقم القومى يجب أن يكون 14 رقماً' });
+        }
+        const dup = await sql('SELECT id FROM users WHERE national_id=? AND role_id=? AND id<>?', String(nationalId).replace(/\s/g, ''), STUDENT, id);
+        if (dup.rows.length > 0) return res.status(409).json({ error: 'الرقم القومى مستخدم بالفعل' });
+      }
+
+      // Changing a student's code re-derives the institutional email, section
+      // and fixed institute name (the email is no longer free text).
+      let derivedEmail: string | null = null;
+      let derivedSection: string | null = null;
+      let derivedCode: string | null = null;
+      if (isStudent && universityCode !== undefined) {
+        if (!universityCode) return res.status(400).json({ error: 'الكود الجامعي مطلوب للطالب' });
+        const codeInfo = parseUniversityCode(universityCode);
+        if (!codeInfo.valid) return res.status(400).json({ error: codeInfo.error || 'الكود الجامعي غير صالح' });
+        const dupCode = await sql('SELECT id FROM users WHERE university_code=? AND id<>?', codeInfo.code, id);
+        if (dupCode.rows.length > 0) return res.status(409).json({ error: 'الكود الجامعي مسجل بالفعل' });
+        const dupEmail = await sql('SELECT id FROM users WHERE email=? AND id<>?', codeInfo.email, id);
+        if (dupEmail.rows.length > 0) return res.status(409).json({ error: 'البريد الإلكتروني مسجل بالفعل' });
+        derivedEmail = codeInfo.email;
+        derivedSection = codeInfo.section;
+        derivedCode = codeInfo.code;
+      }
 
       if (id === Number(req.user!.userId) && role_id !== undefined && Number(role_id) !== ADMIN) {
         return res.status(400).json({ error: 'لا يمكنك تغيير دور حسابك الخاص' });
       }
 
       if (role_id !== undefined && Number(role_id) !== ADMIN) {
-        const target = await sql('SELECT role_id FROM users WHERE id=?', id);
-        if (Number(target.rows[0]?.role_id) === ADMIN) {
+        if (Number(targetRow.rows[0].role_id) === ADMIN) {
           const admins = await sql('SELECT COUNT(*) as count FROM users WHERE role_id=1 AND is_active=1');
           if (Number(admins.rows[0]?.count || 0) <= 1) {
-            return res.status(400).json({ error: 'لا يمكن تغيير دور آخر مدير نشط' });
+            return res.status(400).json({ error: 'لا يمكنك تغيير دور آخر مدير نشط' });
           }
         }
       }
 
       const normalizedPhone = phone !== undefined ? normalizePhone(phone) : null;
       let sets = 'name=COALESCE(?,name), email=COALESCE(?,email), phone=COALESCE(?,phone), role_id=COALESCE(?,role_id), avatar=COALESCE(?,avatar)';
-      const params: unknown[] = [name || null, email || null, normalizedPhone, role_id || null, avatar || null];
+      const params: unknown[] = [name || null, derivedEmail || email || null, normalizedPhone, role_id || null, avatar || null];
 
       if (is_active !== undefined) {
         sets += ', is_active=?';
@@ -178,13 +248,14 @@ router.put(
         sets += ', password=?';
         params.push(hashed);
       }
-      if (nationalId !== undefined) { sets += ', national_id=?'; params.push(nationalId || null); }
+      if (nationalId !== undefined) { sets += ', national_id=?'; params.push(isStudent ? (nationalId || null) : null); }
       if (birthDate !== undefined) { sets += ', birth_date=?'; params.push(birthDate || null); }
       if (gender !== undefined) { sets += ', gender=?'; params.push(gender || null); }
       if (governorate !== undefined) { sets += ', governorate=?'; params.push(governorate || null); }
-      if (isEnrolled !== undefined) { sets += ', is_enrolled=?'; params.push(isEnrolled ? 1 : 0); }
-      if (universityName !== undefined) { sets += ', university_name=?'; params.push(universityName || null); }
-      if (universityCode !== undefined) { sets += ', university_code=?'; params.push(universityCode || null); }
+      if (isStudent && derivedCode !== null) {
+        sets += ', is_enrolled=1, university_name=?, university_code=?, section=?';
+        params.push(INSTITUTE_NAME, derivedCode, derivedSection);
+      }
 
       params.push(id);
       await sql(`UPDATE users SET ${sets} WHERE id=?`, ...params);
@@ -285,7 +356,7 @@ router.get(
         `SELECT u.id, u.name, u.email, u.phone, u.avatar, u.is_active, u.role_id, u.created_at,
                 u.last_login, u.permissions, r.name as role_name, r.permissions as role_permissions,
                 u.national_id, u.birth_date, u.gender, u.governorate, u.is_enrolled,
-                u.university_name, u.university_code
+                u.university_name, u.university_code, u.section
          FROM users u JOIN roles r ON u.role_id=r.id WHERE u.id=?`,
         req.params.id,
       );

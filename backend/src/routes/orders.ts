@@ -343,12 +343,14 @@ router.get('/checkout-requirements', authMiddleware, async (req: Request, res: R
     const missing: { key: string; label: string }[] = [];
     if (!String(user.name || '').trim()) missing.push({ key: 'name', label: 'الاسم' });
     if (!String(user.phone || '').trim()) missing.push({ key: 'phone', label: 'رقم الهاتف' });
-    if (!/^\d{14}$/.test(String(user.national_id || '').replace(/\s/g, ''))) {
-      missing.push({ key: 'national_id', label: 'الرقم القومي' });
-    }
-    if (Number(user.is_enrolled) === 1) {
-      if (!String(user.university_name || '').trim()) missing.push({ key: 'university_name', label: 'اسم الجامعة' });
-      if (!String(user.university_code || '').trim()) missing.push({ key: 'university_code', label: 'الكود الجامعي' });
+    // National id and the 7-digit institute code are student-only requirements.
+    if (Number(req.user!.roleId) === STUDENT) {
+      if (!/^\d{14}$/.test(String(user.national_id || '').replace(/\s/g, ''))) {
+        missing.push({ key: 'national_id', label: 'الرقم القومي' });
+      }
+      if (!/^\d{7}$/.test(String(user.university_code || '').replace(/\D/g, ''))) {
+        missing.push({ key: 'university_code', label: 'الكود الجامعي' });
+      }
     }
     res.json({ missing_fields: missing });
   } catch (err: any) {

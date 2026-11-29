@@ -100,9 +100,13 @@
 
 **التحقق من الشراء** — `GET /api/orders/my/check/:courseId` → `{ hasPaidOrder, hasCertificate, serialId }`.
 
-**الحقول الناقصة** — `GET /api/orders/checkout-requirements` → `{ missing_fields:[{key,label}] }`، المفاتيح: `name`, `phone`, `national_id` (14 رقماً)، و`university_name`/`university_code` عند `is_enrolled=1`.
+**الحقول الناقصة** — `GET /api/orders/checkout-requirements` → `{ missing_fields:[{key,label}] }`، للطالب فقط: `name`, `phone`, `national_id` (14 رقماً)، و`university_code` (7 أرقام). حسابات غير الطلاب لا يُطلب منها `national_id` ولا `university_code`.
 
-**الحساب** — `PUT /api/auth/profile` يقبل `name, phone, avatar, birthDate, gender, governorate, universityName, universityCode, nationalId (14 رقماً), isEnrolled` ويرجع صف المستخدم كاملاً (`national_id`, `is_enrolled`).
+**الحساب** — `PUT /api/auth/profile` يقبل `name, phone, avatar, birthDate, gender, governorate, nationalId (14 رقماً — طلاب فقط)` و`universityCode` (7 أرقام — طلاب فقط، يعيد اشتقاق الشعبة والبريد الجامعي). أي رقم قومي من حساب غير طالب يُرفض بـ 403. الرد: صف المستخدم كاملاً (`national_id`, `is_enrolled`, `university_code`, `section`).
+
+**التسجيل** — `POST /api/auth/register` يقبل `name, password, phone, nationalId (14 رقماً), universityCode (7 أرقام إجباري), birthDate?, gender?, governorate?`. البريد لا يُرسل من العميل: يُشتق من الكود (`1` → `bis<code>@hims.edu.eg` نظم ومعلومات الأعمال، `2` → `ba<code>@hims.edu.eg` إدارة الأعمال). `is_enrolled` دائماً 1 واسم المعهد ثابت. الرد `{ token, user:{id,name,email,role} }`.
+
+**عمود `users.section`** يحمل الشعبة المشتقة من `university_code`؛ والرقم القومي يُمسح تلقائياً من أي حساب غير طالب عند تشغيل السيرفر.
 
 ## 4. الإيصال
 

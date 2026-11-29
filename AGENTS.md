@@ -116,6 +116,10 @@ Frontends: `NEXT_PUBLIC_API_URL` (default `http://localhost:3001`).
 - `GET /api/courses/:id` now Number()-converts all boolean flags like the list endpoint (`featured`, `enable_direct_purchase`, …) — clients compare strictly — 2026-11-23
 - Booking expiry now also runs lazily on order list reads (`GET /api/orders/my`, admin orders list) since the 6-hour interval never runs on a warm production instance — 2026-11-23
 - GET /api/exports/attendance — XLSX matrix (one row per student, one column per lecture with COUNTIF totals/rate, one sheet per group) when exported for group/course/all without lectureId/studentId/status; row format + CSV/JSON/preview also apply unheld/unconfirmed rules (`— لم تُعقد`, `؟ غير مؤكدة`); all Excel exports unfreeze panes, use official 110px dual-logo header, 2-col info block, A1 signatures, Arabic enum labels, and `Africa/Cairo` timestamps — 2026-11-27
+- POST /api/auth/register — email removed from the payload: it is derived from the mandatory 7-digit `universityCode` (`1` → `bis<code>@hims.edu.eg` نظم ومعلومات الأعمال, `2` → `ba<code>@hims.edu.eg` إدارة الأعمال); `is_enrolled` always 1, institute name fixed — 2026-11-29
+- PUT /api/auth/profile — `nationalId` and `universityCode` are student-only (403 for staff); changing the code re-derives email + `section` — 2026-11-29
+- `users.section` column (new): department derived from `university_code`; national ids are nulled for non-student accounts at boot — 2026-11-29
+- GET /api/orders/checkout-requirements — `national_id` and `university_code` are asked from students only; `university_name` dropped — 2026-11-29
 
 ## Language & branding
 - Platform name: "وحدة التدريب و التطوير" (formerly "فريق تدريب X2").

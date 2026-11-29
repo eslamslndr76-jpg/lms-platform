@@ -5,9 +5,14 @@ import { sql } from '../db/helpers';
 import { generateToken, authMiddleware, getJwtSecret } from '../middleware/auth';
 import { sendNotification } from '../services/externalNotificationService';
 import { normalizePhone } from '../db/helpers';
-import { mergePermissions, parsePermissions } from '../middleware/rbac';
+import { mergePermissions, parsePermissions, STUDENT } from '../middleware/rbac';
+import { parseUniversityCode } from '../utils/universityCode';
 
 const router = Router();
+
+// The institute every student account belongs to. The student no longer types
+// it: `is_enrolled` is always 1 and the name is fixed.
+const INSTITUTE_NAME = 'المعهد العالي للعلوم الإدارية بالقطامية';
 
 router.post('/check-phone', async (req: Request, res: Response) => {
   try {
@@ -26,9 +31,9 @@ router.post('/check-phone', async (req: Request, res: Response) => {
 
 router.post('/register', async (req: Request, res: Response) => {
   try {
-    const { name, email, password, phone, nationalId, birthDate, gender, governorate, isEnrolled, universityName, universityCode } = req.body;
-    if (!name || !email || !password) {
-      return res.status(400).json({ error: 'الاسم والبريد الإلكتروني وكلمة المرور مطلوبة' });
+    const { name, password, phone, nationalId, birthDate, gender, governorate, universityCode } = req.body;
+    if (!name || !password) {
+      return res.status(400).json({ error: 'الاسم وكلمة المرور مطلوبة' });
     }
     if (!phone) {
       return res.status(400).json({ error: 'رقم الهاتف مطلوب' });
@@ -43,14 +48,13 @@ router.post('/register', async (req: Request, res: Response) => {
     if (!/^\d{14}$/.test(nationalId.replace(/\s/g, ''))) {
       return res.status(400).json({ error: 'الرقم القومى يجب أن يكون 14 رقماً' });
     }
-    if (isEnrolled) {
-      if (!universityName || !universityName.trim()) {
-        return res.status(400).json({ error: 'اسم المعهد او الجامعه مطلوب' });
-      }
-      if (!universityCode || !universityCode.trim()) {
-        return res.status(400).json({ error: 'الكود الجامعى مطلوب' });
-      }
+    // The student code is mandatory and drives both the section and the
+    // account email (e.g. 2240481 → ba2240481@hims.edu.eg).
+    const codeInfo = parseUniversityCode(universityCode);
+    if (!codeInfo.valid) {
+      return res.status(400).json({ error: codeInfo.error || 'الكود الجامعي غير صالح' });
     }
+    const email = codeInfo.email;
     const existing = await sql('SELECT id FROM users WHERE email=?', email);
     if (existing.rows.length > 0) {
       return res.status(409).json({ error: 'البريد الإلكتروني مسجل بالفعل' });
@@ -59,19 +63,21 @@ router.post('/register', async (req: Request, res: Response) => {
     if (phoneCheck.rows.length > 0) {
       return res.status(409).json({ error: 'الرقم مسجل من قبل، جرب تسجيل الدخول' });
     }
-    if (nationalId) {
-      const idCheck = await sql('SELECT id FROM users WHERE national_id=?', nationalId);
-      if (idCheck.rows.length > 0) {
-        return res.status(409).json({ error: 'الرقم القومى مستخدم بالفعل' });
-      }
+    const idCheck = await sql('SELECT id FROM users WHERE national_id=? AND role_id=?', nationalId, STUDENT);
+    if (idCheck.rows.length > 0) {
+      return res.status(409).json({ error: 'الرقم القومى مستخدم بالفعل' });
+    }
+    const sectionCheck = await sql('SELECT id FROM users WHERE university_code=?', codeInfo.code);
+    if (sectionCheck.rows.length > 0) {
+      return res.status(409).json({ error: 'الكود الجامعي مسجل بالفعل' });
     }
     const hashed = await bcrypt.hash(password, 10);
     const result = await sql(
-      `INSERT INTO users (name, email, password, phone, role_id, national_id, birth_date, gender, governorate, is_enrolled, university_name, university_code, email_notifications, telegram_notifications)
-       VALUES (?,?,?,?,3,?,?,?,?,?,?,?,1,1)`,
+      `INSERT INTO users (name, email, password, phone, role_id, national_id, birth_date, gender, governorate, is_enrolled, university_name, university_code, section, email_notifications, telegram_notifications)
+       VALUES (?,?,?,?,3,?,?,?,?,?,?,?,?,1,1)`,
        name, email, hashed, normalizedPhone,
       nationalId || null, birthDate || null, gender || null, governorate || null,
-      isEnrolled ? 1 : 0, universityName || null, universityCode || null,
+      1, INSTITUTE_NAME, codeInfo.code, codeInfo.section,
     );
     const userId = Number(result.lastInsertRowid);
     const token = generateToken({ userId, roleId: 3, role: 'student' });
@@ -147,7 +153,7 @@ router.get('/me', authMiddleware, async (req: Request, res: Response) => {
     const result = await sql(
       `SELECT u.id, u.name, u.email, u.phone, u.avatar, u.role_id, r.name as role_name,
               r.permissions as role_permissions, u.permissions as user_permissions, u.last_login,
-              u.birth_date, u.gender, u.governorate, u.university_name, u.university_code
+              u.birth_date, u.gender, u.governorate, u.university_name, u.university_code, u.section
        FROM users u JOIN roles r ON u.role_id = r.id WHERE u.id=?`,
       req.user!.userId,
     );
@@ -189,9 +195,38 @@ router.put('/change-password', authMiddleware, async (req: Request, res: Respons
 router.put('/profile', authMiddleware, async (req: Request, res: Response) => {
   try {
     const { name, phone, avatar, birthDate, gender, governorate, universityName, universityCode, nationalId, isEnrolled } = req.body;
-    if (nationalId !== undefined && nationalId !== null && nationalId !== '' && !/^\d{14}$/.test(String(nationalId).replace(/\s/g, ''))) {
-      return res.status(400).json({ error: 'الرقم القومى يجب أن يكون 14 رقماً' });
+    // The national id belongs to students only. Staff accounts (admin /
+    // employee / instructor) can never set or link one, at registration or
+    // afterwards.
+    const isStudent = Number(req.user!.roleId) === STUDENT;
+    if (nationalId !== undefined && nationalId !== null && nationalId !== '') {
+      if (!isStudent) {
+        return res.status(403).json({ error: 'الرقم القومي مخصص لحسابات الطلاب فقط' });
+      }
+      if (!/^\d{14}$/.test(String(nationalId).replace(/\s/g, ''))) {
+        return res.status(400).json({ error: 'الرقم القومى يجب أن يكون 14 رقماً' });
+      }
     }
+
+    // A student's code is the source of truth for the section and the
+    // institutional email, so changing it re-derives both.
+    let derivedEmail: string | null = null;
+    let derivedSection: string | null = null;
+    let derivedCode: string | null = null;
+    if (isStudent && universityCode !== undefined && universityCode !== null && universityCode !== '') {
+      const codeInfo = parseUniversityCode(universityCode);
+      if (!codeInfo.valid) {
+        return res.status(400).json({ error: codeInfo.error || 'الكود الجامعي غير صالح' });
+      }
+      const dupCode = await sql('SELECT id FROM users WHERE university_code=? AND id<>?', codeInfo.code, req.user!.userId);
+      if (dupCode.rows.length > 0) return res.status(409).json({ error: 'الكود الجامعي مسجل بالفعل' });
+      const dupEmail = await sql('SELECT id FROM users WHERE email=? AND id<>?', codeInfo.email, req.user!.userId);
+      if (dupEmail.rows.length > 0) return res.status(409).json({ error: 'البريد الإلكتروني مسجل بالفعل' });
+      derivedEmail = codeInfo.email;
+      derivedSection = codeInfo.section;
+      derivedCode = codeInfo.code;
+    }
+
     const normalizedPhone = phone !== undefined ? normalizePhone(phone) : null;
     await sql(
       `UPDATE users SET
@@ -202,24 +237,28 @@ router.put('/profile', authMiddleware, async (req: Request, res: Response) => {
         gender=COALESCE(?,gender),
         governorate=COALESCE(?,governorate),
         university_name=COALESCE(?,university_name),
-        university_code=COALESCE(?,university_code)
+        university_code=COALESCE(?,university_code),
+        email=COALESCE(?,email),
+        section=COALESCE(?,section)
        WHERE id=?`,
       name || null, normalizedPhone, avatar || null,
       birthDate || null, gender || null, governorate || null,
-      universityName || null, universityCode || null,
+      isStudent ? INSTITUTE_NAME : null,
+      derivedCode || (isStudent ? (universityCode || null) : null),
+      derivedEmail,
+      derivedSection,
       req.user!.userId,
     );
-    if ((nationalId !== undefined && nationalId !== null && nationalId !== '') || isEnrolled !== undefined) {
+    if (isStudent && nationalId !== undefined && nationalId !== null && nationalId !== '') {
       await sql(
-        'UPDATE users SET national_id=COALESCE(?,national_id), is_enrolled=COALESCE(?,is_enrolled) WHERE id=?',
-        nationalId ? String(nationalId).replace(/\s/g, '') : null,
-        isEnrolled === undefined ? null : (isEnrolled ? 1 : 0),
+        'UPDATE users SET national_id=?, is_enrolled=1 WHERE id=?',
+        String(nationalId).replace(/\s/g, ''),
         req.user!.userId,
       );
     }
     const updated = await sql(
       `SELECT id, name, email, phone, avatar, role_id,
-              birth_date, gender, governorate, university_name, university_code, national_id, is_enrolled
+              birth_date, gender, governorate, university_name, university_code, national_id, is_enrolled, section
        FROM users WHERE id=?`,
       req.user!.userId,
     );

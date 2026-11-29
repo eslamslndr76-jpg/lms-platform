@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '../../../lib/api';
+import { parseUniversityCode } from '../../../lib/universityCode';
 import { compressAndEncode } from '../../../lib/imageUtils';
 import { useAuth } from '../../../lib/auth';
 import { useToast } from '../../../components/Toast';
@@ -55,7 +56,6 @@ export default function AccountPage() {
   const [birthDate, setBirthDate] = useState('');
   const [gender, setGender] = useState('');
   const [governorate, setGovernorate] = useState('');
-  const [universityName, setUniversityName] = useState('');
   const [universityCode, setUniversityCode] = useState('');
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -85,11 +85,10 @@ export default function AccountPage() {
     setName(u.name || '');
     setPhone(u.phone || '');
     setAvatar(u.avatar || '');
-    setBirthDate(u.birthDate || '');
+    setBirthDate(u.birthDate || u.birth_date || '');
     setGender(u.gender || '');
     setGovernorate(u.governorate || '');
-    setUniversityName(u.universityName || '');
-    setUniversityCode(u.universityCode || '');
+    setUniversityCode(u.universityCode || u.university_code || '');
   };
 
   /* ── certificates ── */
@@ -167,6 +166,9 @@ export default function AccountPage() {
     const e: Record<string, string> = {};
     if (!name.trim() || name.trim().length < 2) e.name = 'الاسم يجب أن يكون حرفين على الأقل';
     if (phone && !/^01[0-9]{8,9}$/.test(phone.replace(/\s/g, ''))) e.phone = 'رقم الهاتف غير صحيح';
+    if (universityCode && !parseUniversityCode(universityCode).valid) {
+      e.universityCode = parseUniversityCode(universityCode).error || 'الكود الجامعي غير صالح';
+    }
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -176,22 +178,23 @@ export default function AccountPage() {
     if (!validate()) return;
     setSaving(true);
     try {
-      await api('/api/auth/profile', {
-        method: 'PUT',
-        body: JSON.stringify({
-          name: name.trim(),
-          phone: phone || null,
-          birthDate: birthDate || null,
-          gender: gender || null,
-          governorate: governorate || null,
-          universityName: universityName || null,
-          universityCode: universityCode || null,
-        }),
-      });
+      const body: Record<string, unknown> = {
+        name: name.trim(),
+        phone: phone || null,
+        birthDate: birthDate || null,
+        gender: gender || null,
+        governorate: governorate || null,
+      };
+      // The student's institutional email and section are derived from the
+      // code on the server; only send it when it actually changed.
+      if (universityCode && universityCode !== ((user as any)?.universityCode || (user as any)?.university_code)) {
+        body.universityCode = universityCode;
+      }
+      await api('/api/auth/profile', { method: 'PUT', body: JSON.stringify(body) });
       await refreshUser();
       setEditing(false);
       show('تم حفظ الملف الشخصي');
-    } catch { show('فشل الحفظ', 'error'); }
+    } catch (e: any) { show(e?.message || 'فشل الحفظ', 'error'); }
     setSaving(false);
   };
 
@@ -473,22 +476,28 @@ export default function AccountPage() {
                     </select>
                   </EditField>
 
-                  <EditField label="اسم الجامعة / المعهد">
-                    <input
-                      value={universityName}
-                      onChange={e => setUniversityName(e.target.value)}
-                      className={inputCls}
-                      style={inputStyle()}
-                    />
-                  </EditField>
-
-                  <EditField label="الكود الجامعي">
+                  <EditField label="الكود الجامعي (7 أرقام)">
                     <input
                       value={universityCode}
-                      onChange={e => setUniversityCode(e.target.value)}
+                      onChange={e => {
+                        setUniversityCode(e.target.value.replace(/\D/g, '').slice(0, 7));
+                        setErrors(prev => { const n = { ...prev }; delete n.universityCode; return n; });
+                      }}
                       className={inputCls}
-                      style={inputStyle()}
+                      style={{ ...inputStyle(), direction: 'ltr', letterSpacing: '2px' }}
+                      inputMode="numeric"
+                      maxLength={7}
+                      placeholder="0000000"
+                      dir="ltr"
                     />
+                    {errors.universityCode && (
+                      <p className="text-xs mt-1" style={{ color: 'var(--md-sys-color-error)' }}>{errors.universityCode}</p>
+                    )}
+                    {!errors.universityCode && parseUniversityCode(universityCode).valid && (
+                      <p className="text-xs mt-1" style={{ color: 'var(--md-sys-color-primary)' }}>
+                        الشعبة: {parseUniversityCode(universityCode).section} — البريد الجامعي: {parseUniversityCode(universityCode).email}
+                      </p>
+                    )}
                   </EditField>
                 </div>
               ) : (
@@ -500,8 +509,8 @@ export default function AccountPage() {
                   <ViewField icon="cake" label="تاريخ الميلاد" value={birthDate ? new Date(birthDate).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : undefined} />
                   <ViewField icon="group" label="الجنس" value={gender === 'male' ? 'ذكر' : gender === 'female' ? 'أنثى' : undefined} />
                   <ViewField icon="location_on" label="المحافظة" value={governorate} />
-                  <ViewField icon="school" label="الجامعة / المعهد" value={universityName} />
                   <ViewField icon="badge" label="الكود الجامعي" value={universityCode} />
+                  <ViewField icon="school" label="الشعبة" value={(user as any)?.section || parseUniversityCode(universityCode).section || undefined} />
                 </div>
               )}
             </div>

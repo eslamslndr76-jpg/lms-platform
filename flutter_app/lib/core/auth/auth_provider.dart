@@ -111,16 +111,13 @@ class AuthProvider extends ChangeNotifier {
   // Register
   Future<bool> register({
     required String name,
-    required String email,
     required String password,
     required String phone,
     required String nationalId,
+    required String universityCode,
     String? birthDate,
     String? gender,
     String? governorate,
-    required bool isEnrolled,
-    String? universityName,
-    String? universityCode,
   }) async {
     _loading = true;
     _error = null;
@@ -131,16 +128,13 @@ class AuthProvider extends ChangeNotifier {
         ApiConstants.register,
         data: {
           'name': name.trim(),
-          'email': email.trim().toLowerCase(),
           'password': password,
           'phone': phone.trim(),
           'nationalId': nationalId.trim(),
+          'universityCode': universityCode.trim(),
           'birthDate': birthDate,
           'gender': gender,
           'governorate': governorate,
-          'isEnrolled': isEnrolled,
-          'universityName': isEnrolled ? universityName?.trim() : null,
-          'universityCode': isEnrolled ? universityCode?.trim() : null,
         },
       );
       if (res.statusCode == 200 || res.statusCode == 201) {

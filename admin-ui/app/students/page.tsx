@@ -23,10 +23,10 @@ export default function StudentsPage() {
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
   const [editStudent, setEditStudent] = useState<any>(null);
   const [editModal, setEditModal] = useState(false);
-  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', password: '', nationalId: '', birthDate: '', gender: '', governorate: '', isEnrolled: false, universityName: '', universityCode: '' });
+  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', password: '', nationalId: '', birthDate: '', gender: '', governorate: '', universityCode: '' });
 
   const [addModal, setAddModal] = useState(false);
-  const [addForm, setAddForm] = useState({ name: '', email: '', password: '', phone: '', nationalId: '', birthDate: '', gender: '', governorate: '', isEnrolled: false, universityName: '', universityCode: '' });
+  const [addForm, setAddForm] = useState({ name: '', email: '', password: '', phone: '', nationalId: '', birthDate: '', gender: '', governorate: '', universityCode: '' });
 
   const [confirmDelete, setConfirmDelete] = useState<any>(null);
   const [confirmToggle, setConfirmToggle] = useState<any>(null);
@@ -61,8 +61,8 @@ export default function StudentsPage() {
     setEditForm({
       name: student.name, email: student.email, phone: student.phone || '', password: '',
       nationalId: student.national_id || '', birthDate: student.birth_date || '', gender: student.gender || '',
-      governorate: student.governorate || '', isEnrolled: Boolean(Number(student.is_enrolled)),
-      universityName: student.university_name || '', universityCode: student.university_code || '',
+      governorate: student.governorate || '',
+      universityCode: student.university_code || '',
     });
     setEditStudent(student);
     setEditModal(true);
@@ -70,7 +70,7 @@ export default function StudentsPage() {
 
   const saveEdit = async () => {
     try {
-      const body: any = { name: editForm.name, email: editForm.email, phone: editForm.phone, nationalId: editForm.nationalId, birthDate: editForm.birthDate, gender: editForm.gender, governorate: editForm.governorate, isEnrolled: editForm.isEnrolled, universityName: editForm.universityName, universityCode: editForm.universityCode };
+      const body: any = { name: editForm.name, email: editForm.email, phone: editForm.phone, nationalId: editForm.nationalId, birthDate: editForm.birthDate, gender: editForm.gender, governorate: editForm.governorate, universityCode: editForm.universityCode };
       if (editForm.password) body.password = editForm.password;
       await api(`/api/admin/users/${editStudent.id}`, { method: 'PUT', body: JSON.stringify(body) });
       toast('تم تحديث بيانات الطالب', 'success');
@@ -93,7 +93,7 @@ export default function StudentsPage() {
       });
       toast('تم إضافة الطالب بنجاح', 'success');
       setAddModal(false);
-      setAddForm({ name: '', email: '', password: '', phone: '', nationalId: '', birthDate: '', gender: '', governorate: '', isEnrolled: false, universityName: '', universityCode: '' });
+      setAddForm({ name: '', email: '', password: '', phone: '', nationalId: '', birthDate: '', gender: '', governorate: '', universityCode: '' });
       load();
     } catch {
       toast('فشل إضافة الطالب', 'error');
@@ -370,21 +370,14 @@ export default function StudentsPage() {
                 onChange={e => setEditForm({ ...editForm, governorate: e.target.value })}
                 className="md3-field" />
             </div>
-            <label className="flex items-center gap-2 mt-2 cursor-pointer">
-              <input type="checkbox" checked={editForm.isEnrolled} onChange={e => setEditForm({ ...editForm, isEnrolled: e.target.checked })}
-                className="w-4 h-4 rounded" style={{ accentColor: 'var(--md-sys-color-primary)' }} />
-              <span className="text-sm" style={{ color: 'var(--md-sys-color-on-surface)' }}>مسجل بجامعة أو معهد</span>
-            </label>
-            {editForm.isEnrolled && (
-              <div className="grid grid-cols-2 gap-2 mt-2">
-                <input placeholder="اسم الجامعة" value={editForm.universityName}
-                  onChange={e => setEditForm({ ...editForm, universityName: e.target.value })}
-                  className="md3-field" />
-                <input placeholder="الكود الجامعى" value={editForm.universityCode}
-                  onChange={e => setEditForm({ ...editForm, universityCode: e.target.value })}
-                  className="md3-field" />
-              </div>
-            )}
+            <div className="mt-2">
+              <input placeholder="الكود الجامعي (7 أرقام) — يحدد الشعبة والبريد" value={editForm.universityCode}
+                onChange={e => setEditForm({ ...editForm, universityCode: e.target.value.replace(/\D/g, '').slice(0, 7) })}
+                className="md3-field font-mono" dir="ltr" maxLength={7} />
+              <p className="text-xs mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                يبدأ بـ 1 لنظم ومعلومات الأعمال، أو 2 لإدارة الأعمال. البريد الجامعي يُولَّد تلقائيًا منه.
+              </p>
+            </div>
           </div>
           <button onClick={saveEdit} className="md3-btn md3-btn--filled w-full font-medium">حفظ التعديلات</button>
         </div>
@@ -420,21 +413,14 @@ export default function StudentsPage() {
                 onChange={e => setAddForm({ ...addForm, governorate: e.target.value })}
                 className="md3-field" />
             </div>
-            <label className="flex items-center gap-2 mt-2 cursor-pointer">
-              <input type="checkbox" checked={addForm.isEnrolled} onChange={e => setAddForm({ ...addForm, isEnrolled: e.target.checked })}
-                className="w-4 h-4 rounded" style={{ accentColor: 'var(--md-sys-color-primary)' }} />
-              <span className="text-sm" style={{ color: 'var(--md-sys-color-on-surface)' }}>مسجل بجامعة أو معهد</span>
-            </label>
-            {addForm.isEnrolled && (
-              <div className="grid grid-cols-2 gap-2 mt-2">
-                <input placeholder="اسم الجامعة" value={addForm.universityName}
-                  onChange={e => setAddForm({ ...addForm, universityName: e.target.value })}
-                  className="md3-field" />
-                <input placeholder="الكود الجامعى" value={addForm.universityCode}
-                  onChange={e => setAddForm({ ...addForm, universityCode: e.target.value })}
-                  className="md3-field" />
-              </div>
-            )}
+            <div className="mt-2">
+              <input placeholder="الكود الجامعي (7 أرقام) — إجباري" value={addForm.universityCode}
+                onChange={e => setAddForm({ ...addForm, universityCode: e.target.value.replace(/\D/g, '').slice(0, 7) })}
+                className="md3-field font-mono" dir="ltr" maxLength={7} />
+              <p className="text-xs mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                يبدأ بـ 1 لنظم ومعلومات الأعمال، أو 2 لإدارة الأعمال. البريد الجامعي يُولَّد تلقائيًا منه.
+              </p>
+            </div>
           </div>
           <button onClick={addStudent} className="md3-btn md3-btn--filled w-full font-medium">إضافة</button>
         </div>

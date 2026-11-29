@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/auth/auth_provider.dart';
 import '../../core/theme/branding_provider.dart';
 import '../../core/utils/national_id_parser.dart';
+import '../../core/utils/university_code_parser.dart';
 import '../../shared/widgets/logo_widget.dart';
 import '../home/home_screen.dart';
 
@@ -18,15 +19,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   // Step 1 Controllers
   final _nameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
 
   // Step 2 Controllers
   final _nationalIdCtrl = TextEditingController();
   NationalIdInfo? _nationalIdInfo;
-  bool _isEnrolled = false;
-  final _universityNameCtrl = TextEditingController();
   final _universityCodeCtrl = TextEditingController();
+  UniversityCodeInfo? _codeInfo;
 
   // Step 3 Controllers
   final _passCtrl = TextEditingController();
@@ -42,14 +41,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _emailCtrl.dispose();
     _phoneCtrl.dispose();
     _nationalIdCtrl.dispose();
-    _universityNameCtrl.dispose();
     _universityCodeCtrl.dispose();
     _passCtrl.dispose();
     _confirmPassCtrl.dispose();
     super.dispose();
+  }
+
+  void _onUniversityCodeChanged(String val) {
+    final info = UniversityCodeInfo.parse(val);
+    setState(() => _codeInfo = info.code.isEmpty ? null : info);
   }
 
   void _onNationalIdChanged(String val) {
@@ -89,6 +91,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
         return;
       }
+      if (_codeInfo == null || !_codeInfo!.valid) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_codeInfo?.error ?? 'يرجى إدخال الكود الجامعي المكون من 7 أرقام')),
+        );
+        return;
+      }
       setState(() => _currentStep = 2);
     }
   }
@@ -107,16 +115,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final auth = context.read<AuthProvider>();
     final success = await auth.register(
       name: _nameCtrl.text.trim(),
-      email: _emailCtrl.text.trim(),
       password: _passCtrl.text,
       phone: _phoneCtrl.text.trim(),
       nationalId: _nationalIdCtrl.text.trim(),
+      universityCode: _universityCodeCtrl.text.trim(),
       birthDate: _nationalIdInfo?.birthDate,
       gender: _nationalIdInfo?.gender,
       governorate: _nationalIdInfo?.governorate,
-      isEnrolled: _isEnrolled,
-      universityName: _isEnrolled ? _universityNameCtrl.text.trim() : null,
-      universityCode: _isEnrolled ? _universityCodeCtrl.text.trim() : null,
     );
 
     if (success && mounted) {
@@ -136,7 +141,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     final steps = [
       {'title': 'المعلومات الأساسية', 'icon': Icons.person_outline_rounded},
-      {'title': 'الهوية والجامعة', 'icon': Icons.badge_outlined},
+      {'title': 'الكود والهوية', 'icon': Icons.badge_outlined},
       {'title': 'كلمة المرور', 'icon': Icons.lock_outline_rounded},
     ];
 
@@ -399,25 +404,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Email
-          TextFormField(
-            controller: _emailCtrl,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              labelText: 'البريد الإلكتروني',
-              hintText: 'example@domain.com',
-              prefixIcon: Icon(Icons.email_outlined),
-            ),
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'البريد الإلكتروني مطلوب';
-              if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(v.trim())) {
-                return 'يرجى إدخال بريد إلكتروني صحيح';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 14),
+          // Email is not requested: it is derived from the 7-digit university code
+          // (e.g. 2240481 → ba2240481@hims.edu.eg).
 
           // Phone
           TextFormField(
@@ -453,15 +441,76 @@ class _RegisterScreenState extends State<RegisterScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'بيانات الهوية والجامعة',
+            'الكود الجامعي والهوية',
             style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           Text(
-            'أدخل رقمك القومي المصري للتحقق الآلي',
+            'الكود المكوّن من 7 أرقام يحدد الشعبة وبريدك الجامعي',
             style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 20),
+
+          // University code
+          TextFormField(
+            controller: _universityCodeCtrl,
+            keyboardType: TextInputType.number,
+            maxLength: 7,
+            onChanged: _onUniversityCodeChanged,
+            decoration: const InputDecoration(
+              labelText: 'الكود الجامعي (7 أرقام)',
+              hintText: '2240481',
+              prefixIcon: Icon(Icons.tag_rounded),
+              counterText: '',
+            ),
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'الكود الجامعي مطلوب';
+              final info = UniversityCodeInfo.parse(v);
+              if (!info.valid) return info.error ?? 'الكود الجامعي غير صالح';
+              return null;
+            },
+          ),
+
+          // Derived section + email preview
+          if (_codeInfo != null && _codeInfo!.valid) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cs.secondaryContainer.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: cs.secondary.withValues(alpha: 0.3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.school_rounded, color: cs.secondary, size: 18),
+                      const SizedBox(width: 8),
+                      Text(
+                        'الشعبة: ${_codeInfo!.section}',
+                        style: TextStyle(
+                          color: cs.secondary,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'البريد الجامعي: ${_codeInfo!.email}',
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 16),
+          const Divider(),
 
           // National ID
           TextFormField(
@@ -524,56 +573,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Text('المحافظة: ${_nationalIdInfo!.governorate}', style: const TextStyle(fontSize: 12)),
                 ],
               ),
-            ),
-          ],
-
-          const SizedBox(height: 16),
-          const Divider(),
-
-          // Enrolled Switch
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'هل أنت طالب مقيد بجامعة أو معهد؟',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-            ),
-            value: _isEnrolled,
-            onChanged: (val) => setState(() => _isEnrolled = val),
-          ),
-
-          if (_isEnrolled) ...[
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _universityNameCtrl,
-              textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'اسم المعهد أو الجامعة',
-                hintText: 'مثال: معهد العلوم الإدارية بالقطامية',
-                prefixIcon: Icon(Icons.school_outlined),
-              ),
-              validator: (v) {
-                if (_isEnrolled && (v == null || v.trim().isEmpty)) {
-                  return 'يرجى إدخال اسم الجامعة أو المعهد';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _universityCodeCtrl,
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _nextStep(),
-              decoration: const InputDecoration(
-                labelText: 'الكود الجامعي (رقم الطالب)',
-                hintText: 'مثال: 20241012',
-                prefixIcon: Icon(Icons.tag_rounded),
-              ),
-              validator: (v) {
-                if (_isEnrolled && (v == null || v.trim().isEmpty)) {
-                  return 'يرجى إدخال الكود الجامعي';
-                }
-                return null;
-              },
             ),
           ],
         ],

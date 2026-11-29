@@ -23,7 +23,7 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string, phone?: string, nationalId?: string, birthDate?: string, gender?: string, governorate?: string, isEnrolled?: boolean, universityName?: string, universityCode?: string) => Promise<void>;
+  register: (name: string, password: string, phone: string, nationalId: string, universityCode: string, birthDate?: string, gender?: string, governorate?: string) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
   loading: boolean;
@@ -58,10 +58,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   };
 
-  const register = async (name: string, email: string, password: string, phone?: string, nationalId?: string, birthDate?: string, gender?: string, governorate?: string, isEnrolled?: boolean, universityName?: string, universityCode?: string) => {
+  const register = async (name: string, password: string, phone: string, nationalId: string, universityCode: string, birthDate?: string, gender?: string, governorate?: string) => {
     const data = await api('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email, password, phone, nationalId, birthDate, gender, governorate, isEnrolled, universityName, universityCode }),
+      body: JSON.stringify({ name, password, phone, nationalId, universityCode, birthDate, gender, governorate }),
     });
     localStorage.setItem('token', data.token);
     setToken(data.token);

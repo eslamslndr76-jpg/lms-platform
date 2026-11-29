@@ -31,15 +31,13 @@ const FIELD_META: Record<string, { label: string; placeholder: string; type?: st
   name: { label: 'الاسم', placeholder: 'اكتب اسمك بالكامل' },
   phone: { label: 'رقم الهاتف', placeholder: '01XXXXXXXXX', type: 'tel', ltr: true },
   national_id: { label: 'الرقم القومي', placeholder: '14 رقماً', ltr: true },
-  university_name: { label: 'اسم الجامعة', placeholder: 'اسم جامعتك' },
-  university_code: { label: 'الكود الجامعي', placeholder: 'كود الطالب', ltr: true },
+  university_code: { label: 'الكود الجامعي', placeholder: '7 أرقام', ltr: true },
 };
 
 const PROFILE_KEYS: Record<string, string> = {
   name: 'name',
   phone: 'phone',
   national_id: 'nationalId',
-  university_name: 'universityName',
   university_code: 'universityCode',
 };
 

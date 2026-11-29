@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS users (
   avatar TEXT,
   role_id INTEGER NOT NULL DEFAULT 3,
   is_active INTEGER NOT NULL DEFAULT 1,
+  national_id TEXT,
+  section TEXT,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (role_id) REFERENCES roles(id)
 );
