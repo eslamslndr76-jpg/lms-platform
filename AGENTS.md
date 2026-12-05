@@ -120,6 +120,7 @@ Frontends: `NEXT_PUBLIC_API_URL` (default `http://localhost:3001`).
 - PUT /api/auth/profile — `nationalId` and `universityCode` are student-only (403 for staff); changing the code re-derives email + `section` — 2026-11-29
 - `users.section` column (new): department derived from `university_code`; national ids are nulled for non-student accounts at boot — 2026-11-29
 - GET /api/orders/checkout-requirements — `national_id` and `university_code` are asked from students only; `university_name` dropped — 2026-11-29
+- Certificates are survey-gated: every automatic issuance (group completion, post-survey auto-issue) requires the student to have submitted the survey of **all** completed groups they belong to in that course (`countPendingCourseSurveys` in `services/certificateService.ts`); manual admin issuance and the AI `issue_certificate` tool stay ungated for staff — 2026-12-05
 
 ## Language & branding
 - Platform name: "وحدة التدريب و التطوير" (formerly "فريق تدريب X2").

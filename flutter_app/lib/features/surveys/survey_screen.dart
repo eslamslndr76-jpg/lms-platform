@@ -745,6 +745,20 @@ class _ThankYouView extends StatelessWidget {
                   ],
                 ),
               ),
+            ] else ...[
+              const SizedBox(height: 22),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  'تُصدر شهادتك تلقائياً بعد إكمال استبيانات كل مجموعاتك في هذا الكورس. إن كانت لك مجموعة أخرى لم تُقيّمها بعد، أكمل استبيانها لتستلم الشهادة.',
+                  textAlign: TextAlign.center,
+                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.5),
+                ),
+              ),
             ],
           ],
         ),

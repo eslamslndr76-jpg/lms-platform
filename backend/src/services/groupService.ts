@@ -2,7 +2,7 @@ import { sql } from '../db/helpers';
 import { createNotification } from './notificationService';
 import { sendNotification, notifyGroupStudents as notifyGroupStudentsExt } from './externalNotificationService';
 import { openSurveyWindow, resetSurveyWindow } from './surveyService';
-import { issueCertificate } from './certificateService';
+import { issueCertificate, countPendingCourseSurveys } from './certificateService';
 
 const DAY_NAMES_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
@@ -265,6 +265,14 @@ async function autoIssueCertificates(groupId: number, courseId: number): Promise
     );
     if (exists.rows.length > 0) {
       console.log(`[Certificate] Student ${userId} already has certificate for course ${courseId}`);
+      continue;
+    }
+
+    // Survey gate: the certificate is only for students who filled the survey
+    // of every completed group they belong to in this course.
+    const pendingSurveys = await countPendingCourseSurveys(userId, courseId);
+    if (pendingSurveys > 0) {
+      console.log(`[Certificate] Student ${userId} has ${pendingSurveys} unanswered survey(s) in course ${courseId} — skipped`);
       continue;
     }
 

@@ -655,8 +655,7 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
       const res: any = await api(`/api/groups/${target.id}/complete`, { method: 'POST' });
       setConfirmCompleteGroup(null);
       toast(
-        `تم إنهاء المجموعة — ${res?.students ?? 0} طالب تم إشعارهم` +
-          (res?.certificates ? ` وإصدار ${res.certificates} شهادة` : ''),
+        `تم إنهاء المجموعة — ${res?.students ?? 0} طالب تم إشعارهم وفتح لهم استبيان تقييم الدورة`,
         'success',
       );
       await loadGroups();
@@ -2671,7 +2670,9 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
           <span>
             إنهاء مجموعة <strong>{confirmCompleteGroup?.name}</strong>؟
             <br />
-            سيتم إشعار الطلاب، وإصدار الشهادات للمستحقين، ومنع التسكين وإضافة المحاضرات.
+            سيتم إشعار الطلاب وفتح استبيان تقييم الدورة، ومنع التسكين وإضافة المحاضرات.
+            <br />
+            تُصدر الشهادة تلقائياً بعد إكمال الطالب استبيانات مجموعاته (أو يدوياً من صفحة الشهادات).
             <br />
             يمكنك التراجع لاحقاً بزر «إعادة فتح المجموعة».
           </span>

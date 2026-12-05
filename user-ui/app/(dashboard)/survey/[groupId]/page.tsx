@@ -285,7 +285,13 @@ export default function SurveyPage() {
               <span className="material-symbols-outlined text-[18px]">workspace_premium</span> افتح شهادتك
             </Link>
           </div>
-        ) : null}
+        ) : (
+          <div className="max-w-sm mx-auto mb-6 p-5 rounded-2xl" style={{ backgroundColor: 'var(--md-sys-color-surface-container)' }}>
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+              تُصدر شهادتك تلقائياً بعد إكمال استبيانات كل مجموعاتك في هذا الكورس. إن كانت لك مجموعة أخرى لم تُقيّمها بعد، أكمل استبيانها لتستلم الشهادة.
+            </p>
+          </div>
+        )}
         <Link href="/dashboard" className="inline-flex items-center gap-2 h-12 px-6 rounded-full text-sm font-medium"
           style={{ backgroundColor: 'var(--md-sys-color-primary)', color: 'var(--md-sys-color-on-primary)' }}>
           <span className="material-symbols-outlined text-[18px]">home</span> العودة للرئيسية
@@ -387,9 +393,9 @@ export default function SurveyPage() {
           </button>
 
           <div className="rounded-md3-lg p-4 text-sm" style={{ backgroundColor: 'var(--md-sys-color-secondary-container)', color: 'var(--md-sys-color-on-secondary-container)' }}>
-            <p className="font-bold mb-1">المشاركة اختيارية</p>
+            <p className="font-bold mb-1">شرط استلام الشهادة</p>
             <p className="text-xs leading-relaxed">
-              الاستبيان غير إجباري ولا يؤثر على شهادتك. يمكنك التوقف في أي وقت — تُحفظ إجاباتك تلقائياً وتكمل من حيث توقفت.
+              إكمال الاستبيان وإرساله شرط لإصدار شهادتك. يمكنك التوقف في أي وقت — تُحفظ إجاباتك تلقائياً وتكمل من حيث توقفت، وتُصدر الشهادة فور الإرسال.
             </p>
           </div>
 

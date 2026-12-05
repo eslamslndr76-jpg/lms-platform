@@ -168,7 +168,9 @@
 | `GET /api/surveys/my` | المجموعات المكتملة وحالة الاستبيان |
 | `GET /api/surveys/my/:groupId` | تعريف الاستبيان + المسودة |
 | `PUT /api/surveys/my/:groupId/draft` | حفظ تلقائي |
-| `POST /api/surveys/my/:groupId/submit` | إرسال نهائي (مرة واحدة)؛ الرد يضاف إليه `certificate: { id, serial_id } \| null` — تُصدَر الشهادة تلقائياً بعد التسليم إن كان للطالب طلب `paid` للكورس ولا شهادة نشطة (بلا حد أدنى للحضور؛ فشل الإصدار لا يفشل التسليم) |
+| `POST /api/surveys/my/:groupId/submit` | إرسال نهائي (مرة واحدة)؛ الرد يضاف إليه `certificate: { id, serial_id } \| null` — تُصدَر الشهادة تلقائياً بعد التسليم فقط إذا كان للطالب طلب `paid` للكورس **وأكمل استبيان كل مجموعاته المُنهية في نفس الكورس**، ولا شهادة نشطة (بلا حد أدنى للحضور؛ فشل الإصدار لا يفشل التسليم) |
+
+**شرط الشهادة:** أي إصدار تلقائي (بعد إنهاء المجموعة أو بعد إرسال الاستبيان) يتوقف على إكمال الطالب لاستبيانات جميع مجموعاته المُنهية في نفس الكورس. الإصدار اليدوي من لوحة الأدمن (`POST /api/admin/certificates`) وأداة الـAI (`issue_certificate`) يبقيان متاحين للستاف كاستثناء ولا يخضعان للشرط.
 
 عنصر القائمة: `{ group_id, group_name, course_title, course_mode, completed_at, closes_at, days_left, status, answered_at, updated_at }`، `status`: `pending` \| `draft` \| `submitted` (الاستبيان يبقى مفتوحاً بعد إنهاء المجموعة بلا مدة إغلاق، لذا `closes_at: null`, `days_left: 0`).
 

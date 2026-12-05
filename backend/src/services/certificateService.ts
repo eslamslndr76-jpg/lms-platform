@@ -109,10 +109,34 @@ export async function issueCertificate(
 }
 
 /**
- * Auto-issuance right after a survey submission: only when the student has a
- * paid order for the course — no attendance minimum (matches the manual
- * issuance policy). Returns the issued certificate, or null when the student
- * has no paid order or nothing was issued (duplicate/failure, already logged).
+ * How many of the student's completed groups in this course still have no
+ * submitted survey. Certificates are gated on filling the survey, and the gate
+ * covers *every* completed group the student belongs to in that course — one
+ * answered group does not unlock the certificate while another is unanswered.
+ */
+export async function countPendingCourseSurveys(
+  userId: number,
+  courseId: number,
+): Promise<number> {
+  const result = await sql(
+    `SELECT COUNT(*) as pending
+     FROM group_students gs
+     JOIN groups g ON gs.group_id = g.id
+     LEFT JOIN group_surveys s
+       ON s.group_id = g.id AND s.user_id = gs.user_id AND s.status = 'submitted'
+     WHERE gs.user_id = ? AND g.course_id = ? AND g.status = 'completed' AND s.id IS NULL`,
+    userId, courseId,
+  );
+  return Number((result.rows[0] as any)?.pending || 0);
+}
+
+/**
+ * Auto-issuance after a survey submission: only when the student has a paid
+ * order for the course AND has no completed group in that course left without
+ * a submitted survey — no attendance minimum. The manual admin/AI issuance
+ * stays available to staff and is not gated on surveys. Returns the issued
+ * certificate, or null when nothing was issued (gate/duplicate/failure, all
+ * logged).
  */
 export async function issueCertificateIfPaid(
   userId: number,
@@ -130,6 +154,13 @@ export async function issueCertificateIfPaid(
       console.log(`[Certificate] Auto-issue skipped for student ${userId} in course ${courseId}: no paid order`);
       return null;
     }
+
+    const pendingSurveys = await countPendingCourseSurveys(userId, courseId);
+    if (pendingSurveys > 0) {
+      console.log(`[Certificate] Auto-issue skipped for student ${userId} in course ${courseId}: ${pendingSurveys} survey(s) not submitted`);
+      return null;
+    }
+
     const result = await issueCertificate(userId, courseId);
     return result.issued ? result.certificate! : null;
   } catch (err: any) {
