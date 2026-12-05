@@ -172,6 +172,8 @@
 
 **شرط الشهادة:** أي إصدار تلقائي (بعد إنهاء المجموعة أو بعد إرسال الاستبيان) يتوقف على إكمال الطالب لاستبيانات جميع مجموعاته المُنهية في نفس الكورس. الإصدار اليدوي من لوحة الأدمن (`POST /api/admin/certificates`) وأداة الـAI (`issue_certificate`) يبقيان متاحين للستاف كاستثناء ولا يخضعان للشرط.
 
+**استقلال الشهادة عن الكورس:** الشهادة تُخزِّن نسخة (snapshot) من بيانات الكورس عند الإصدار (`course_title_ar`, `course_title_en`, `course_lecture_count`, `course_lecture_duration`) ولا يوجد مفتاح أجنبي بين `certificates` و`courses`. حذف الكورس **لا يحذف الشهادات** ولا يؤثر على عرضها أو التحقق منها (`GET /api/certificates/my` · `GET /api/certificates/verify/:serial[/html]` · `GET /api/certificates/:id/html`). كل الاستعلامات تستخدم `LEFT JOIN courses` مع `COALESCE` على الـsnapshot.
+
 عنصر القائمة: `{ group_id, group_name, course_title, course_mode, completed_at, closes_at, days_left, status, answered_at, updated_at }`، `status`: `pending` \| `draft` \| `submitted` (الاستبيان يبقى مفتوحاً بعد إنهاء المجموعة بلا مدة إغلاق، لذا `closes_at: null`, `days_left: 0`).
 
 `GET my/:groupId` → `{ available, status (not_open|submitted|draft|pending), can_edit, is_closed (false), closes_at (null), days_left (0), group:{...}, student:{name}, sections:[{key,title,items:[{key,label}]}], helped, notes_label, scale:[{value,label}] (1..5), settings:{openDays}, response }`.

@@ -5,7 +5,7 @@ import { seed } from './seed';
 // Bump this whenever SCHEMA_SQL, migrations, or seed() changes so existing
 // production databases run the initialization/migration pass once and skip ~80
 // sequential HTTP round-trips on subsequent serverless cold starts.
-const SCHEMA_VERSION = '2026-11-29-users-section-v1';
+const SCHEMA_VERSION = '2026-12-05-cert-course-detach-v1';
 
 export async function initializeDatabase() {
   try {
@@ -166,11 +166,111 @@ export async function initializeDatabase() {
     try { await execute(m); } catch { /* column may already exist */ }
   }
 
+  await detachCertificatesFromCourses();
+
   await seed();
   await execute(
     `INSERT INTO system_settings (key, value) VALUES ('dbSchemaVersion', '${SCHEMA_VERSION}') ON CONFLICT(key) DO UPDATE SET value='${SCHEMA_VERSION}', updated_at=CURRENT_TIMESTAMP`,
   );
   console.log('Database initialized');
+}
+
+/**
+ * Certificates must survive a course deletion. SQLite cannot drop a foreign key
+ * in place and the FK is enforced on Turso, so the table is rebuilt once with
+ * the `courses` FK removed and course snapshot columns added. The snapshot is
+ * backfilled from the course row for certificates issued before this change, so
+ * old certificates keep rendering after their course is gone.
+ *
+ * Safe on every crash point: the original table is only dropped once the copy
+ * exists and holds at least as many rows, and a rerun resumes correctly whether
+ * it died before the drop, between the drop and the rename, or after the rename.
+ */
+async function detachCertificatesFromCourses() {
+  const hasSnapshotColumns = async (): Promise<boolean> => {
+    try {
+      await execute('SELECT course_title_ar FROM certificates LIMIT 1');
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const tableExists = async (name: string): Promise<boolean> => {
+    try {
+      await execute(`SELECT 1 FROM ${name} LIMIT 1`);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const countRows = async (table: string): Promise<number> => {
+    const r = await execute(`SELECT COUNT(*) as n FROM ${table}`);
+    return Number((r.rows[0] as any)?.n || 0);
+  };
+
+  if (await hasSnapshotColumns()) return; // already migrated
+
+  try {
+    const originalExists = await tableExists('certificates');
+    const copyExists = await tableExists('certificates_new');
+
+    // Crashed after the drop but before the rename: finish by renaming the copy.
+    if (!originalExists && copyExists) {
+      await execute('ALTER TABLE certificates_new RENAME TO certificates');
+      await execute('CREATE INDEX IF NOT EXISTS idx_certificates_user ON certificates(user_id)');
+      console.log('[DB] Certificates rebuild completed (resumed after interrupted swap)');
+      return;
+    }
+
+    if (!originalExists) return; // no table at all — SCHEMA_SQL handles a fresh DB
+
+    // Discard any leftover copy from a crashed run — it may be partial, and the
+    // original is still intact, so rebuild from it.
+    if (copyExists) {
+      await execute('DROP TABLE certificates_new');
+    }
+
+    await execute(
+      `CREATE TABLE certificates_new (
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         user_id INTEGER NOT NULL,
+         course_id INTEGER NOT NULL,
+         serial_id TEXT UNIQUE NOT NULL,
+         status TEXT NOT NULL DEFAULT 'active',
+         revoked_at DATETIME,
+         revoke_reason TEXT,
+         issued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+         course_title_ar TEXT DEFAULT '',
+         course_title_en TEXT DEFAULT '',
+         course_lecture_count INTEGER DEFAULT 0,
+         course_lecture_duration REAL DEFAULT 0,
+         FOREIGN KEY (user_id) REFERENCES users(id)
+       )`,
+    );
+    await execute(
+      `INSERT INTO certificates_new
+         (id, user_id, course_id, serial_id, status, revoked_at, revoke_reason, issued_at,
+          course_title_ar, course_title_en, course_lecture_count, course_lecture_duration)
+       SELECT c.id, c.user_id, c.course_id, c.serial_id, COALESCE(c.status,'active'), c.revoked_at,
+              c.revoke_reason, c.issued_at, COALESCE(crs.title_ar,''), COALESCE(crs.title_en,''),
+              COALESCE(crs.lecture_count,0), COALESCE(crs.lecture_duration,0)
+       FROM certificates c LEFT JOIN courses crs ON crs.id=c.course_id`,
+    );
+
+    // Only swap once the copy is confirmed complete — never lose a certificate.
+    const [oldCount, newCount] = [await countRows('certificates'), await countRows('certificates_new')];
+    if (newCount < oldCount) {
+      await execute('DROP TABLE certificates_new').catch(() => {});
+      throw new Error(`copy incomplete (${newCount} of ${oldCount}) — aborted, original kept`);
+    }
+
+    await execute('DROP TABLE certificates');
+    await execute('ALTER TABLE certificates_new RENAME TO certificates');
+    await execute('CREATE INDEX IF NOT EXISTS idx_certificates_user ON certificates(user_id)');
+    console.log(`[DB] Certificates detached from courses (${newCount} rows, course snapshot backfilled)`);
+  } catch (err: any) {
+    console.error('[DB] Certificate table rebuild failed; will retry on next boot:', err?.message || err);
+  }
 }
 
 export { execute, executeMultiple };

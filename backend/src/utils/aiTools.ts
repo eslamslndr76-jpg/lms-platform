@@ -443,8 +443,8 @@ reg({
   },
   handler: async (args, _u, roleId) => {
     if (roleId > 2) return 'غير مصرح لك';
-    const rows = await sql(`SELECT cert.*, c.title_ar as course_name FROM certificates cert
-      JOIN courses c ON cert.course_id=c.id WHERE cert.user_id=? ORDER BY cert.issued_at DESC`, args.user_id);
+    const rows = await sql(`SELECT cert.*, COALESCE(c.title_ar, cert.course_title_ar, '') as course_name FROM certificates cert
+      LEFT JOIN courses c ON cert.course_id=c.id WHERE cert.user_id=? ORDER BY cert.issued_at DESC`, args.user_id);
     return JSON.stringify(rows.rows);
   },
 });
@@ -678,8 +678,8 @@ reg({
   handler: async (args, _u, roleId) => {
     if (roleId > 2) return 'غير مصرح لك';
     const limit = Math.min(args.limit || 50, 200);
-    const rows = await sql(`SELECT cert.*, u.name as student_name, c.title_ar as course_name
-      FROM certificates cert JOIN users u ON cert.user_id=u.id JOIN courses c ON cert.course_id=c.id
+    const rows = await sql(`SELECT cert.*, u.name as student_name, COALESCE(c.title_ar, cert.course_title_ar, '') as course_name
+      FROM certificates cert JOIN users u ON cert.user_id=u.id LEFT JOIN courses c ON cert.course_id=c.id
       ORDER BY cert.issued_at DESC LIMIT ${limit}`);
     return JSON.stringify(rows.rows);
   },
@@ -720,8 +720,8 @@ reg({
     },
   },
   handler: async (args) => {
-    const rows = await sql(`SELECT cert.*, u.name as student_name, c.title_ar as course_name
-      FROM certificates cert JOIN users u ON cert.user_id=u.id JOIN courses c ON cert.course_id=c.id
+    const rows = await sql(`SELECT cert.*, u.name as student_name, COALESCE(c.title_ar, cert.course_title_ar, '') as course_name
+      FROM certificates cert JOIN users u ON cert.user_id=u.id LEFT JOIN courses c ON cert.course_id=c.id
       WHERE cert.serial_id=?`, args.serial);
     if (rows.rows.length === 0) return JSON.stringify({ valid: false, message: 'شهادة غير صالحة' });
     return JSON.stringify({ valid: true, certificate: rows.rows[0] });

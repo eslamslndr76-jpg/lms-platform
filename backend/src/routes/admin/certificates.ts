@@ -22,10 +22,10 @@ router.get('/', authMiddleware, requireRole(ADMIN, EMPLOYEE), requirePermission(
         `SELECT cert.id, cert.serial_id, cert.issued_at, cert.user_id, cert.course_id,
                 cert.status, cert.revoked_at, cert.revoke_reason,
                 u.name as student_name, u.email as student_email,
-                c.title_ar as course_name
+                COALESCE(c.title_ar, cert.course_title_ar, '') as course_name
          FROM certificates cert
          JOIN users u ON cert.user_id=u.id
-         JOIN courses c ON cert.course_id=c.id
+         LEFT JOIN courses c ON cert.course_id=c.id
          ORDER BY cert.issued_at DESC`,
       );
     } catch {
@@ -33,10 +33,9 @@ router.get('/', authMiddleware, requireRole(ADMIN, EMPLOYEE), requirePermission(
         `SELECT cert.id, cert.serial_id, cert.issued_at, cert.user_id, cert.course_id,
                 'active' as status, NULL as revoked_at, NULL as revoke_reason,
                 u.name as student_name, u.email as student_email,
-                c.title_ar as course_name
+                COALESCE(cert.course_title_ar, '') as course_name
          FROM certificates cert
          JOIN users u ON cert.user_id=u.id
-         JOIN courses c ON cert.course_id=c.id
          ORDER BY cert.issued_at DESC`,
       );
     }
@@ -178,8 +177,8 @@ router.put('/:id/revoke', authMiddleware, requireRole(ADMIN, EMPLOYEE), requireP
     }
 
     const certData = await sql(
-      `SELECT cert.user_id, c.title_ar FROM certificates cert
-       JOIN courses c ON cert.course_id=c.id WHERE cert.id=?`,
+      `SELECT cert.user_id, COALESCE(c.title_ar, cert.course_title_ar, '') as title_ar
+       FROM certificates cert LEFT JOIN courses c ON cert.course_id=c.id WHERE cert.id=?`,
       certId,
     );
     if (certData.rows.length > 0) {
@@ -222,8 +221,8 @@ router.put('/:id/restore', authMiddleware, requireRole(ADMIN, EMPLOYEE), require
     }
 
     const certData = await sql(
-      `SELECT cert.user_id, cert.serial_id, c.title_ar FROM certificates cert
-       JOIN courses c ON cert.course_id=c.id WHERE cert.id=?`,
+      `SELECT cert.user_id, cert.serial_id, COALESCE(c.title_ar, cert.course_title_ar, '') as title_ar
+       FROM certificates cert LEFT JOIN courses c ON cert.course_id=c.id WHERE cert.id=?`,
       certId,
     );
     if (certData.rows.length > 0) {

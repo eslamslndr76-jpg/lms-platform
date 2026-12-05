@@ -32,6 +32,14 @@ export async function ensureCertColumns() {
     "ALTER TABLE certificates ADD COLUMN status TEXT DEFAULT 'active'",
     'ALTER TABLE certificates ADD COLUMN revoked_at DATETIME',
     'ALTER TABLE certificates ADD COLUMN revoke_reason TEXT',
+    // Course snapshot: the certificate keeps its own copy of the course data so
+    // it stays renderable after the course row is deleted. The `courses` FK is
+    // dropped by the boot migration; these columns are also added lazily here in
+    // case a database has not run that migration yet.
+    "ALTER TABLE certificates ADD COLUMN course_title_ar TEXT DEFAULT ''",
+    "ALTER TABLE certificates ADD COLUMN course_title_en TEXT DEFAULT ''",
+    'ALTER TABLE certificates ADD COLUMN course_lecture_count INTEGER DEFAULT 0',
+    'ALTER TABLE certificates ADD COLUMN course_lecture_duration REAL DEFAULT 0',
   ];
   for (const stmt of cols) {
     try { await execute(stmt); } catch { /* column may already exist */ }
@@ -77,23 +85,26 @@ export async function issueCertificate(
       return { issued: false, reason: 'duplicate' };
     }
 
-    const serialId = crypto.randomBytes(8).toString('hex').toUpperCase();
-    let result;
-    if (hasCol) {
-      result = await sql(
-        "INSERT INTO certificates (user_id, course_id, serial_id, status) VALUES (?,?,?,?)",
-        userId, courseId, serialId, 'active',
-      );
-    } else {
-      result = await sql(
-        'INSERT INTO certificates (user_id, course_id, serial_id) VALUES (?,?,?)',
-        userId, courseId, serialId,
-      );
-    }
-    const certificate: IssuedCertificate = { id: Number(result.lastInsertRowid), serial_id: serialId };
+    // Snapshot the course data now: the certificate must keep rendering after
+    // the course is deleted, so it never depends on the `courses` row again.
+    const courseData = await sql(
+      'SELECT title_ar, title_en, lecture_count, lecture_duration FROM courses WHERE id=?',
+      courseId,
+    );
+    const course = (courseData.rows[0] as any) || {};
+    const courseTitle = course.title_ar || '';
 
-    const courseData = await sql('SELECT title_ar FROM courses WHERE id=?', courseId);
-    const courseTitle = courseData.rows.length > 0 ? (courseData.rows[0] as any).title_ar : '';
+    const serialId = crypto.randomBytes(8).toString('hex').toUpperCase();
+    const result = await sql(
+      `INSERT INTO certificates
+         (user_id, course_id, serial_id, status, course_title_ar, course_title_en,
+          course_lecture_count, course_lecture_duration)
+       VALUES (?,?,?,?,?,?,?,?)`,
+      userId, courseId, serialId, 'active',
+      course.title_ar || '', course.title_en || '',
+      Number(course.lecture_count) || 0, Number(course.lecture_duration) || 0,
+    );
+    const certificate: IssuedCertificate = { id: Number(result.lastInsertRowid), serial_id: serialId };
 
     if (notify) {
       await sendNotification(userId, 'certificate_issued', { courseTitle, serialId })

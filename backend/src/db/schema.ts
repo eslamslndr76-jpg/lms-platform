@@ -156,8 +156,11 @@ CREATE TABLE IF NOT EXISTS certificates (
   revoked_at DATETIME,
   revoke_reason TEXT,
   issued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(id),
-  FOREIGN KEY (course_id) REFERENCES courses(id)
+  course_title_ar TEXT DEFAULT '',
+  course_title_en TEXT DEFAULT '',
+  course_lecture_count INTEGER DEFAULT 0,
+  course_lecture_duration REAL DEFAULT 0,
+  FOREIGN KEY (user_id) REFERENCES users(id)
 );
 
 CREATE TABLE IF NOT EXISTS system_settings (

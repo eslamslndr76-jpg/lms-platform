@@ -603,12 +603,31 @@ async function renderCertificateFor(
   frontendUrl: string,
 ): Promise<string> {
   const studentResult = await sql('SELECT name, gender, national_id FROM users WHERE id=?', cert.user_id);
-  const courseResult = await sql('SELECT title_ar, title_en, lecture_count, lecture_duration FROM courses WHERE id=?', cert.course_id);
-  if (studentResult.rows.length === 0 || courseResult.rows.length === 0) {
+  if (studentResult.rows.length === 0) {
     throw new Error('Certificate data not found');
   }
   const student = studentResult.rows[0] as any;
-  const course = courseResult.rows[0] as any;
+
+  // Course data comes from the certificate's own snapshot (written at issue
+  // time), so deleting a course never breaks an already-issued certificate. The
+  // live course row is only a fallback for certificates issued before the
+  // snapshot existed.
+  const certRow = await sql(
+    `SELECT course_title_ar, course_title_en, course_lecture_count, course_lecture_duration
+     FROM certificates WHERE serial_id=?`,
+    cert.serial_id,
+  );
+  const snapshot = (certRow.rows[0] as any) || {};
+  let course: any = {
+    title_ar: snapshot.course_title_ar || '',
+    title_en: snapshot.course_title_en || '',
+    lecture_count: Number(snapshot.course_lecture_count) || 0,
+    lecture_duration: Number(snapshot.course_lecture_duration) || 0,
+  };
+  if (!course.title_ar && !course.title_en) {
+    const courseResult = await sql('SELECT title_ar, title_en, lecture_count, lecture_duration FROM courses WHERE id=?', cert.course_id);
+    if (courseResult.rows.length > 0) course = courseResult.rows[0] as any;
+  }
 
   // Completion month/year: the student's own group(s) for this course.
   let completedAt: string | null = null;
@@ -679,16 +698,17 @@ router.get('/my', authMiddleware, async (req: Request, res: Response) => {
     try {
       result = await sql(
         `SELECT cert.id, cert.serial_id, cert.issued_at, cert.status, cert.revoked_at, cert.revoke_reason,
-                c.title_ar, c.title_en
-         FROM certificates cert JOIN courses c ON cert.course_id=c.id
+                COALESCE(c.title_ar, cert.course_title_ar, '') as title_ar,
+                COALESCE(c.title_en, cert.course_title_en, '') as title_en
+         FROM certificates cert LEFT JOIN courses c ON cert.course_id=c.id
          WHERE cert.user_id=? ORDER BY cert.issued_at DESC`,
         req.user!.userId,
       );
     } catch {
       result = await sql(
         `SELECT cert.id, cert.serial_id, cert.issued_at, 'active' as status, NULL as revoked_at, NULL as revoke_reason,
-                c.title_ar, c.title_en
-         FROM certificates cert JOIN courses c ON cert.course_id=c.id
+                COALESCE(cert.course_title_ar, '') as title_ar, COALESCE(cert.course_title_en, '') as title_en
+         FROM certificates cert
          WHERE cert.user_id=? ORDER BY cert.issued_at DESC`,
         req.user!.userId,
       );
@@ -704,10 +724,11 @@ router.get('/verify/:serial', async (req: Request, res: Response) => {
     const result = await sql(
       `SELECT cert.id, cert.serial_id, cert.issued_at, cert.status, cert.revoked_at, cert.revoke_reason,
               u.name as student_name, u.email as student_email,
-              c.title_ar, c.title_en
+              COALESCE(c.title_ar, cert.course_title_ar, '') as title_ar,
+              COALESCE(c.title_en, cert.course_title_en, '') as title_en
        FROM certificates cert
        JOIN users u ON cert.user_id=u.id
-       JOIN courses c ON cert.course_id=c.id
+       LEFT JOIN courses c ON cert.course_id=c.id
        WHERE cert.serial_id=?`,
       req.params.serial,
     );

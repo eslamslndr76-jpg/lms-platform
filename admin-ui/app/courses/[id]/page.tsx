@@ -2654,7 +2654,7 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
 
       <ConfirmDialog open={!!confirmDeleteCourse}
         title="حذف الكورس"
-        message={`حذف "${confirmDeleteCourse?.title_ar}" نهائياً؟ سيتم حذف جميع المجموعات والطلبات والشهادات المرتبطة به.`}
+        message={`حذف "${confirmDeleteCourse?.title_ar}" نهائياً؟ سيتم حذف جميع المجموعات والطلبات المرتبطة به. شهادات الطلاب تبقى محفوظة ولا تُحذف.`}
         confirmLabel="حذف" variant="danger"
         onConfirm={deleteCourse} onCancel={() => setConfirmDeleteCourse(null)} />
 

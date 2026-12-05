@@ -207,7 +207,10 @@ router.delete('/:id', authMiddleware, requireRole(ADMIN), async (req: Request, r
     await sql('DELETE FROM group_students WHERE group_id IN (SELECT id FROM groups WHERE course_id=?)', id);
     await sql('DELETE FROM lectures WHERE group_id IN (SELECT id FROM groups WHERE course_id=?)', id);
     await sql('DELETE FROM groups WHERE course_id=?', id);
-    await sql('DELETE FROM certificates WHERE course_id=?', id);
+    // Certificates are intentionally NOT deleted: each one snapshots its course
+    // data at issue time and stays valid for the student for life. The
+    // `certificates` table keeps course_id as a plain number (no FK), so removing
+    // the course row never touches them.
 
     // Drop the course from pending/cancelled orders, then remove orders that
     // ended up with no items at all (and their receipts).

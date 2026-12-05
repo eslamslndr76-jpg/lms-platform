@@ -1132,11 +1132,12 @@ export const EXPORT_DATASETS: ExportDataset[] = [
       where += searchClause(['u.name', 'u.email', 'ce.serial_id'], params, args);
       where += dateClause('ce.issued_at', params, args);
       return {
-        text: `SELECT ce.id, ce.serial_id, u.name AS student, u.email, c.title_ar AS course,
+        text: `SELECT ce.id, ce.serial_id, u.name AS student, u.email,
+                 COALESCE(c.title_ar, ce.course_title_ar, '') AS course,
                  ce.status, ce.issued_at, ce.revoked_at, ce.revoke_reason
                FROM certificates ce
                JOIN users u ON ce.user_id = u.id
-               JOIN courses c ON ce.course_id = c.id
+               LEFT JOIN courses c ON ce.course_id = c.id
                WHERE ${where} ORDER BY ce.issued_at DESC`,
         args,
       };
